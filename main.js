@@ -43,8 +43,8 @@ renderer.setClearColor(0x090b0e)
 $('#door').append(renderer.domElement)
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(40, 1, 100, 3200)
-const depth = 1800
-camera.position.z = depth + 150
+const depth = 1500
+const pivot = new T.Vector3(0, 0, 156)
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 document.fonts.load('600 26px "Barlow Condensed"').then(start, start)
 function start() {
@@ -59,6 +59,7 @@ function start() {
     center = h * 0.446
     camera.aspect = w / h
     camera.fov = (2 * Math.atan(h / (2 * scale * depth)) * 180) / Math.PI
+    camera.setViewOffset(w, h, 0, h / 2 - center, w, h)
     safe.extra.visible = quality > 0
     renderer.setPixelRatio(
       Math.min(
@@ -200,7 +201,8 @@ function start() {
   let frame,
     lastTime = 0,
     slow = 0
-  const targetLight = light.clone()
+  const pointer = new T.Vector2(),
+    gaze = new T.Vector2()
   function wake() {
     if (!frame) {
       lastTime = performance.now()
@@ -219,19 +221,16 @@ function start() {
       slow = 0
       resize()
     }
-    light.lerp(targetLight, 1 - Math.exp(-dt / 75))
-    // Offset the lens to keep the dial plane still as the deeper gears shift.
-    const x = reduced.matches ? 0 : Math.tanh(light.x / 460) * 155
-    const y = reduced.matches ? 0 : Math.tanh(light.y / 380) * 120
-    camera.position.set(x, y, depth + 150)
-    camera.setViewOffset(
-      innerWidth,
-      innerHeight,
-      -x * scale,
-      innerHeight / 2 - center + y * scale,
-      innerWidth,
-      innerHeight,
-    )
+    // Orbit the dial on a sphere, keeping its centre under the same screen point.
+    gaze.lerp(pointer, 1 - Math.exp(-dt / 145))
+    if (gaze.distanceToSquared(pointer) < 0.000001) gaze.copy(pointer)
+    light.set(-290 + gaze.x * 115, 395 + gaze.y * 95)
+    const yaw = reduced.matches ? 0 : gaze.x * 0.215
+    const pitch = reduced.matches ? 0 : gaze.y * 0.14
+    camera.position
+      .setFromSphericalCoords(depth, Math.PI / 2 - pitch, yaw)
+      .add(pivot)
+    camera.lookAt(pivot)
     value += (goal - value) * (1 - Math.exp(-dt / 58))
     if (Math.abs(goal - value) < 0.005) value = goal
     const remaining = found === level.count ? 0 : diff(targets[found] - value)
@@ -270,12 +269,7 @@ function start() {
       time < freeze ? 1 : Math.max(0, 1 - distance / level.range) ** 2,
     )
     renderer.render(scene, camera)
-    if (
-      value !== goal ||
-      light.distanceTo(targetLight) > 0.5 ||
-      hold ||
-      time < freeze
-    )
+    if (value !== goal || !gaze.equals(pointer) || hold || time < freeze)
       frame = requestAnimationFrame(draw)
   }
   function turn(delta, continuous = false) {
@@ -318,9 +312,9 @@ function start() {
     if (!e.target.closest('button,dialog')) drag = e.clientY
   })
   addEventListener('pointermove', (e) => {
-    targetLight.set(
-      (e.clientX - innerWidth / 2) / scale,
-      (center - e.clientY) / scale,
+    pointer.set(
+      T.MathUtils.clamp((e.clientX / innerWidth) * 2 - 1, -1, 1),
+      T.MathUtils.clamp((center - e.clientY) / (innerHeight * 0.5), -1, 1),
     )
     if (drag != null) {
       turn((drag - e.clientY) / 8, true)
@@ -328,7 +322,15 @@ function start() {
     }
     wake()
   })
-  addEventListener('pointerup', () => {
+  function recenter() {
+    pointer.set(0, 0)
+    wake()
+  }
+  document.documentElement.addEventListener('pointerleave', recenter)
+  addEventListener('blur', recenter)
+  reduced.addEventListener('change', wake)
+  addEventListener('pointerup', (e) => {
+    if (e.pointerType === 'touch') recenter()
     if (drag != null) enable()
   })
   for (const event of ['pointerup', 'pointercancel', 'blur'])

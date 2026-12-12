@@ -48,7 +48,7 @@ function gear(parent, { x, y, r, n }, z, color, front) {
     p.closePath()
     s.holes.push(p)
   }
-  a.shape(s, 0, color, 1.4, 0.75, 0.4)
+  a.shape(s, 0, color, 1.4, 0.75, 0.4, front ? 13 : 9)
   if (!front) {
     a.ring(0, r * 0.25, 4, brass, 2)
     return a.finish()
@@ -81,7 +81,8 @@ function arm(parent, x, y, z, length, angle) {
   hole.absarc(length - 40, 0, 7, -Math.PI / 2, Math.PI / 2)
   hole.closePath()
   s.holes.push(hole)
-  a.shape(s, 0, 0x996036, 2.5)
+  a.shape(s, 0, 0x996036, 2.5, 0.35, 2.5, 11)
+  a.ring(0, 21, -12, dark, 2, 0.4, 0, 0, 29)
   a.ring(0, 28, 3, dark, 2)
   a.ring(0, 24, 6, brass, 2)
   jewel(a, 0, 0, 8, 15, 0x991329)
@@ -190,11 +191,12 @@ export function mechanism(scene, low) {
   for (const part of shadowCasters) {
     const shadow = new T.Mesh(part.children[0].geometry, shadowMaterial)
     shadow.scale.z = 0.001
-    shadow.position.z = -6
+    shadow.position.z = -19
     part.add(shadow)
   }
   const base = assembly(scene, 0, 0, 125, 240)
-  base.ring(0, 254, 0, black, 5)
+  base.ring(0, 254, 0, 0x302921, 5, 0.5, 0, 0, 66)
+  base.ring(250, 255, -13, brass, 1, 0.5, 0, 0, 4)
   base.ring(0, 249, 6, brass, 4)
   base.ring(0, 242, 8, 0x30251e, 3)
   base.ring(210, 218, 11, brass, 2)
@@ -222,7 +224,7 @@ export function mechanism(scene, low) {
   })
 
   const knob = assembly(scene, 0, 0, 145, 240)
-  knob.ring(0, 206, 2, 0x977249, 3)
+  knob.ring(0, 206, 2, 0x977249, 3, 0.5, 0, 0, 11)
   for (let i = 0; i < 200; i++) {
     const t = (i * tau) / 200
     knob.box(10, 2.8, 2.2, black, 201 * Math.cos(t), 201 * Math.sin(t), t)
@@ -232,14 +234,25 @@ export function mechanism(scene, low) {
   knob.ring(108, 111, 11, steel, 1)
   knob.ring(0, 107, 13, black, 3)
   knob.ring(0, 100, 17, brass, 3)
-  knob.ring(0, 95, 19, iron, 3)
+  // The grip projects forward of the numbered scale, with flutes down its sides.
+  knob.ring(0, 92, 44, 0x554435, 2, 0.6, 0, 0, 27)
+  knob.ring(0, 95, 49, iron, 3, 0.5, 0, 0, 4)
   for (let i = 0; i < 120; i++) {
     const t = (i * tau) / 120
-    knob.box(11, 2, 19, black, 89 * Math.cos(t), 89 * Math.sin(t), t)
+    knob.add(
+      new T.BoxGeometry(3, 2.4, 26),
+      brass,
+      0.2,
+      92 * Math.cos(t),
+      92 * Math.sin(t),
+      31,
+      t,
+    )
+    knob.box(11, 2, 49, black, 89 * Math.cos(t), 89 * Math.sin(t), t)
   }
-  knob.ring(0, 85, 24, steel, 3)
-  knob.ring(0, 81, 26, 0x32363b, 2, 1.25)
-  knob.ring(68, 69, 27, 0x16191e, 0.4)
+  knob.ring(0, 85, 54, steel, 3)
+  knob.ring(0, 81, 56, 0x32363b, 2, 1.25)
+  knob.ring(68, 69, 57, 0x16191e, 0.4)
   const dial = knob.finish()
   decal(
     dial,
@@ -265,7 +278,7 @@ export function mechanism(scene, low) {
     },
     1536,
   )
-  const cap = assembly(scene, 0, 0, 176)
+  const cap = assembly(scene, 0, 0, 206)
   const lock = new T.Shape()
   lock.absarc(0, 9, 13, -1.15, Math.PI + 1.15)
   lock.lineTo(-10, -23)
@@ -295,7 +308,11 @@ export function mechanism(scene, low) {
     },
     512,
   )
-  const pointer = group(scene, 0, 226, 184)
+  const pointer = group(scene, 0, 226, 155)
+  const mount = assembly(pointer, 0, 0, 0, 48)
+  mount.ring(0, 18, 0, dark, 2, 0.45, 0, 0, 19)
+  mount.ring(16, 19, 1, brass, 1)
+  mount.finish()
   const glow = decal(
     pointer,
     160,
