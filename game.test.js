@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { bearingMotion, layout, toothProfile, moduleSize } from './train.js'
 import {
   resistedTurn,
+  checkSlip,
   tickPitch,
   combination,
   direction,
@@ -87,4 +88,23 @@ test('resistance and tick pitch rise smoothly across zero in both directions', (
     assert.equal(tickPitch(range + 1, range), 1)
     assert.ok(tickPitch(0, range) > tickPitch(2, range))
   }
+})
+
+test('Expert only loses an existing number after six marks of overshoot', () => {
+  for (const l of levels.slice(0, 2))
+    assert.equal(checkSlip(l, 2, 20, 10, 30, null), null)
+  assert.equal(checkSlip(levels[2], 0, 20, 10, 30, null), null)
+  assert.equal(checkSlip(levels[2], 2, 20, 10, 30, null), 'slip')
+  assert.equal(checkSlip(levels[2], 1, 20, 30, 14, null), 'slip')
+  assert.equal(checkSlip(levels[2], 1, 20, 10, 30, null), null)
+})
+test('Expert allows corrections and tracks crossings across zero', () => {
+  const l = levels[2]
+  const armed = checkSlip(l, 1, 0, 3, -2, null)
+  assert.equal(armed, 0)
+  assert.equal(checkSlip(l, 1, 0, -2, -5.99, armed), 0)
+  assert.equal(checkSlip(l, 1, 0, -2, 1, armed), null)
+  assert.equal(checkSlip(l, 1, 0, -2, -6, armed), 'slip')
+  assert.equal(checkSlip(l, 2, 1, 99, 105, null), 101)
+  assert.equal(checkSlip(l, 2, 1, 105, 107, 101), 'slip')
 })

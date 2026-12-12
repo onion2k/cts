@@ -1,3 +1,4 @@
+import { clockwork, unlockMechanism } from './mechanism.js'
 import { modernDoor, draftingMarks, themes } from './themes.js'
 import { workshop, mounts } from './workshop.js'
 import { scrollWheel, bearing, medallion } from './ornament.js'
@@ -195,6 +196,9 @@ export function mechanism(scene, low) {
     }
   mounts(decoration)
   const pressure = workshop(classic, low)
+  const balance = clockwork(classic)
+  const lock = unlockMechanism(scene)
+  const ornament = group(lock.face)
   const base = assembly(decoration, 0, 0, 125, 240)
   base.ring(0, 269, -30, 0x513221, 4, 0.4, 0, 0, 36)
   base.ring(255, 267, -26, brass, 2)
@@ -250,7 +254,7 @@ export function mechanism(scene, low) {
   })
 
   const race = bearing(decoration, 144, 206, 6.1, 52, low)
-  const knob = assembly(scene, 0, 0, 145, 240)
+  const knob = assembly(lock.face, 0, 0, 145, 240)
   knob.ring(0, 206, 2, 0x977249, 3, 0.5, 0, 0, 11)
   for (let i = 0; i < 200; i++) {
     const t = (i * tau) / 200
@@ -304,7 +308,7 @@ export function mechanism(scene, low) {
     },
     1536,
   )
-  medallion(decoration)
+  medallion(ornament)
   const pointer = group(scene, 0, 226, 155)
   const mount = assembly(pointer, 0, 0, 0, 48)
   mount.ring(0, 18, 0, dark, 2, 0.45, 0, 0, 19)
@@ -345,27 +349,33 @@ export function mechanism(scene, low) {
     setTheme(name) {
       const mode = themes.indexOf(name)
       classic.visible = mode === 0
-      mechanics.visible = decoration.visible = name !== 'modern'
-      if (name === 'modern' && !modern) modern = modernDoor(scene)
-      if (modern) modern.root.visible = name === 'modern'
+      mechanics.visible =
+        decoration.visible =
+        ornament.visible =
+          name !== 'modern'
+      if (name === 'modern' && !modern) modern = modernDoor(scene, lock.face)
+      if (modern) modern.root.visible = modern.cover.visible = name === 'modern'
       if (name === 'blueprint' && !drawing) drawing = draftingMarks(scene)
       if (drawing) drawing.visible = name === 'blueprint'
       metalStyle(mode, mechanics)
     },
-    update(value, heat, dt, quality) {
+    update(value, heat, dt, quality, time, elapsed, count) {
+      const travel = lock.update(elapsed, count)
+      balance(time)
       const angle = (value * tau) / 100
       dial.rotation.z = angle
       if (decoration.visible) race(angle)
-      if (classic.visible) pressure(angle, heat, dt, quality)
-      if (modern?.root.visible) modern.update(angle)
+      if (classic.visible) pressure(angle, heat ?? 0, dt, quality)
+      if (modern?.root.visible) modern.update(angle, travel)
       wheels.forEach(
         ([g, gear]) => (g.rotation.z = gear.phase + gear.speed * angle),
       )
       arms.forEach(
         (g, i) => (g.rotation.z = g.userData.rest + 0.16 * Math.sin(angle + i)),
       )
-      glow.material.opacity = 0.25 + heat * 0.75
-      glow.scale.setScalar(0.54 + heat * 1.3)
+      glow.visible = heat !== null
+      glow.material.opacity = 0.25 + (heat ?? 0) * 0.75
+      glow.scale.setScalar(0.54 + (heat ?? 0) * 1.3)
     },
   }
 }

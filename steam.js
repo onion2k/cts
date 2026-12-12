@@ -57,6 +57,7 @@ export function steam(door, reduced) {
     door.append(canvas)
     return { canvas, ctx: canvas.getContext('2d'), side }
   })
+  let release = -Infinity
   let frame = 0,
     last = 0
   function draw(time) {
@@ -71,6 +72,7 @@ export function steam(door, reduced) {
     if (!still) frame = requestAnimationFrame(draw)
     if (!still && time - last < 1000 / 30 - 1) return
     last = time
+    const burst = still ? 0 : Math.max(0, 1 - (time - release) / 1450) ** 2
     for (const { ctx, side, canvas } of vents) {
       if (canvas.hidden) continue
       ctx.clearRect(0, 0, 160, 280)
@@ -78,7 +80,7 @@ export function steam(door, reduced) {
       for (let i = 0; i < 38; i++) {
         const u = (t + i / 38 + 1) % 1
         const birth = t - u
-        const size = 20 + 126 * u
+        const size = (20 + 126 * u) * (1 + burst * 0.65)
         const x =
           80 +
           u * (21 * Math.sin(birth * 9 + u * 5) + 10 * Math.sin(birth * 23))
@@ -86,14 +88,17 @@ export function steam(door, reduced) {
         ctx.save()
         ctx.translate(x, y)
         ctx.rotate(u * 2 + birth * 14)
-        ctx.globalAlpha = (0.89 - 0.39 * u) * (1 - u * u)
+        ctx.globalAlpha = Math.min(
+          1,
+          (0.89 - 0.39 * u) * (1 - u * u) * (1 + burst),
+        )
         ctx.drawImage(cloud, -size / 2, -size / 2, size, size)
         ctx.restore()
       }
     }
   }
   const point = new Vector3()
-  return (camera) => {
+  function position(camera) {
     const narrow = innerWidth / innerHeight < 1.19
     for (const { canvas, side } of vents) {
       // Project the actual pipe outlet each time the viewing angle changes.
@@ -121,4 +126,8 @@ export function steam(door, reduced) {
     }
     if (!frame) draw(performance.now())
   }
+  position.release = (time) => {
+    release = time
+  }
+  return position
 }

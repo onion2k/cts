@@ -42,7 +42,7 @@ function fastener(a, x, y, z, r) {
     z + 2,
   )
 }
-export function modernDoor(scene) {
+export function modernDoor(scene, face) {
   const root = group(scene)
   const plate = assembly(root, 0, 0, 0, 128)
   plate.add(new T.PlaneGeometry(4400, 3200), 0x181e26, 0.1, 0, 0, -82)
@@ -98,12 +98,15 @@ export function modernDoor(scene) {
     const t = ((i + 0.5) * tau) / 12
     fastener(plate, 233 * Math.cos(t), 233 * Math.sin(t), 132, 8)
   }
-  plate.ring(0, 78, 205, 0x181e27, 3, 0.8)
-  plate.ring(65, 67, 206, 0x43e0ff, 0.6)
   plate.finish()
+  const cover = group(face)
+  const cap = assembly(cover, 0, 0, 0)
+  cap.ring(0, 78, 205, 0x181e27, 3, 0.8)
+  cap.ring(65, 67, 206, 0x43e0ff, 0.6)
+  cap.finish()
   // Engraved, stationary shield over the rotating grip.
   decal(
-    root,
+    cover,
     115,
     207,
     (c) => {
@@ -128,9 +131,12 @@ export function modernDoor(scene) {
   )
   return {
     root,
-    update(angle) {
+    cover,
+    update(angle, travel) {
       bolts.forEach(
-        (bar, i) => (bar.position.x = 25 * Math.cos(angle * 2 + i * Math.PI)),
+        (bar, i) =>
+          (bar.position.x =
+            25 * Math.cos(angle * 2 + i * Math.PI) - 155 * travel),
       )
     },
   }

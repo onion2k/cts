@@ -9,6 +9,7 @@ import {
   aligned,
   combination,
   resistedTurn,
+  checkSlip,
 } from './combination.js'
 import '@fontsource/barlow-condensed/latin-800-italic.css'
 import '@fontsource/barlow-condensed/latin-600.css'
@@ -19,7 +20,8 @@ import './style.css'
 import * as T from 'three'
 import { skylight, depthPass } from './lighting.js'
 import { light } from './metal.js'
-import { ratchet } from './ticks.js'
+import { soundscape } from './sound.js'
+import { alignedAt, unlockTiming } from './mechanism.js'
 import { steam } from './steam.js'
 import { mechanism } from './safe.js'
 
@@ -81,15 +83,36 @@ function start() {
     renderer.setSize(w, h)
   }
   resize()
+  let ringing = false,
+    listening = false,
+    armed = null,
+    noticeUntil = 0,
+    unlockStart = null,
+    stage = 0
+  const scope = $('#scope')
+  const tactile = $('#haptics')
+  tactile.closest('label').hidden = typeof navigator.vibrate !== 'function'
+  let lastPulse = -100
+  function pulse(ms) {
+    if (!tactile.checked || !navigator.vibrate || document.hidden) return
+    const now = performance.now()
+    if (ms < 10 && now - lastPulse < 80) return
+    lastPulse = now
+    navigator.vibrate(ms)
+  }
   let audio,
-    tick,
+    sound,
     muted = false
   function enable() {
     if (muted || !window.AudioContext) return
     if (!audio) {
       audio = new AudioContext()
-      tick = ratchet(audio)
-      audio.onstatechange = syncSound
+      sound = soundscape(audio)
+      mix()
+      audio.onstatechange = () => {
+        syncSound()
+        wake()
+      }
       syncSound()
     }
     if (
@@ -98,34 +121,24 @@ function start() {
     )
       audio.resume()
   }
-  function click(win) {
-    if (audio?.state !== 'running' || muted) return
-    for (const [f, delay] of [
-      [1450, 0],
-      [670, 0.036],
-      ...(win
-        ? [
-            [145, 0.29],
-            [78, 0.39],
-          ]
-        : []),
-    ]) {
-      const osc = audio.createOscillator(),
-        gain = audio.createGain(),
-        t = audio.currentTime + delay
-      osc.type = 'triangle'
-      osc.frequency.setValueAtTime(f, t)
-      osc.frequency.exponentialRampToValueAtTime(f * 0.32, t + 0.045)
-      gain.gain.setValueAtTime(0.105, t)
-      gain.gain.exponentialRampToValueAtTime(
-        0.0001,
-        t + (f < 200 ? 0.31 : 0.058),
-      )
-      osc.connect(gain).connect(audio.destination)
-      osc.start(t)
-      osc.stop(t + 0.34)
-    }
+  function mix() {
+    sound?.mix(muted || document.hidden || menuOpen(), listening)
   }
+  function setScope(active) {
+    listening = active
+    scope.checked = active
+    document.body.classList.toggle('listening', active)
+    if (active) {
+      muted = false
+      enable()
+    }
+    syncSound()
+    mix()
+    wake()
+  }
+  scope.onchange = () => setScope(scope.checked)
+  scope.disabled = !window.AudioContext
+  tactile.onchange = () => pulse(32)
   function syncSound() {
     const blocked = audio?.state === 'suspended'
     const btn = $('#sound')
@@ -137,9 +150,11 @@ function start() {
     muted = !(muted || audio?.state === 'suspended')
     if (!muted) {
       enable()
-      click(false)
+      sound?.catch()
     }
+    if (muted && listening) setScope(false)
     syncSound()
+    mix()
   }
   $('#help').onclick = () => dialog.showModal()
   $('#close').onclick = () => dialog.close()
@@ -155,8 +170,16 @@ function start() {
     : 'Scroll to turn the dial'
   if (touch)
     $('#hint svg').innerHTML = '<path d="M10 2v24M4 8l6-6 6 6M4 20l6 6 6-6"/>'
+  function setUnlocking(active) {
+    for (const btn of document.querySelectorAll('nav button:not(#sound)'))
+      btn.disabled = active
+  }
   function reset() {
     clearTimeout(winTimer)
+    ringing = false
+    unlockStart = armed = null
+    noticeUntil = stage = 0
+    setUnlocking(false)
     value = goal = found = hold = freeze = last = 0
     targets = combination(level)
     $('#level').textContent = level.name
@@ -187,21 +210,59 @@ function start() {
     last = 0
     hold = 0
     freeze = time + 600
-    click(found === level.count)
+    armed = null
+    noticeUntil = 0
+    sound?.catch()
+    pulse(42)
     if (found < level.count) {
       slots[found].className = 'active'
       hint.textContent = 'Keep turning to find the next number'
     } else {
-      document.body.classList.add('won')
+      unlockStart = time
+      setUnlocking(true)
+      hint.textContent = 'Tumblers aligning'
       $('#result').textContent = slots.map((s) => s.textContent).join('  ·  ')
+    }
+  }
+  function opening(time) {
+    if (unlockStart === null) return 0
+    const { open, slide } = unlockTiming(level.count)
+    const elapsed = reduced.matches ? open : Math.min(open, time - unlockStart)
+    if (document.body.classList.contains('won')) return elapsed
+    if (elapsed >= open) {
+      document.body.classList.add('won')
+      setUnlocking(false)
+      sound?.clunk()
+      pulse(65)
+      $('section').hidden = false
       winTimer = setTimeout(
         () => {
-          $('section').hidden = false
           $('#again').focus()
         },
-        matchMedia('(prefers-reduced-motion: reduce)').matches ? 350 : 1660,
+        reduced.matches ? 350 : 1560,
       )
+    } else if (elapsed >= slide && stage <= level.count) {
+      hint.textContent = 'Bolts retracting'
+      stage = level.count + 1
+      sound?.retract()
+    } else if (stage < level.count && elapsed >= alignedAt(stage)) {
+      sound?.align()
+      stage++
     }
+    return elapsed
+  }
+  function slipped(time) {
+    slots[found].className = ''
+    const lost = slots[--found]
+    lost.className = 'active'
+    lost.textContent = ''
+    armed = null
+    hold = last = 0
+    goal = value
+    freeze = time + 650
+    noticeUntil = time + 1550
+    sound?.slip()
+    pulse(75)
   }
   $('#again').onclick = replay
   function replay() {
@@ -210,12 +271,17 @@ function start() {
     document.body.classList.remove('won')
     wake()
   }
+  let idleTimer,
+    lastBeat = -1,
+    nextRelease = performance.now() + 8500
   let frame,
     lastTime = 0,
     slow = 0
   const pointer = new T.Vector2(),
     gaze = new T.Vector2()
   function wake() {
+    clearTimeout(idleTimer)
+    if (document.hidden) return
     if (!frame) {
       const now = performance.now()
       if (now - lastTime > 500) slow = 0
@@ -245,6 +311,7 @@ function start() {
       .setFromSphericalCoords(depth, Math.PI / 2 - pitch, yaw)
       .add(pivot)
     camera.lookAt(pivot)
+    const previous = value
     const notch = Math.round(value)
     const dragFactor =
       found === level.count
@@ -252,16 +319,23 @@ function start() {
         : Math.max(0, 1 - Math.abs(diff(targets[found] - value)) / level.range)
     value += (goal - value) * (1 - Math.exp(-dt / (58 + 24 * dragFactor)))
     if (Math.abs(goal - value) < 0.005) value = goal
+    if (found < level.count) {
+      armed = checkSlip(level, found, targets[found], previous, value, armed)
+      if (armed === 'slip') slipped(time)
+    }
     const remaining = found === level.count ? 0 : diff(targets[found] - value)
     const distance = Math.abs(remaining)
-    if (
-      found < level.count &&
-      Math.round(value) !== notch &&
-      audio?.state === 'running' &&
-      !muted
-    )
-      tick(distance, level.range)
-    const ready = aligned(level, found, last, distance)
+    const ready = found < level.count && aligned(level, found, last, distance)
+    // Slow drags can enter the capture window between two whole marks.
+    const audible =
+      listening && ready && !menuOpen() && audio?.state === 'running'
+    if (audible && !ringing) sound.ring()
+    ringing = audible
+    if (found < level.count && Math.round(value) !== notch && !menuOpen()) {
+      if (audio?.state === 'running' && !muted)
+        sound.turn(distance, level, listening)
+      pulse(5)
+    }
     if (found < level.count) {
       const positive = direction(found) > 0
       const cue = touch
@@ -283,26 +357,67 @@ function start() {
       )
         tip = 'Back up, then ' + cue.toLowerCase()
       if (ready) tip = 'Pause to lock it in'
+      if (listening) {
+        tip =
+          level === levels[0]
+            ? 'Listen for the brighter tick'
+            : arrow + '  ' + cue + ' · Listen for the tick'
+        if (audio?.state !== 'running') tip = 'Tap to enable sound'
+      }
+      if (time < noticeUntil) tip = 'Tumbler slipped · Recover the last number'
       if (hint.textContent !== tip) hint.textContent = tip
     }
     const near = ready && Math.abs(goal - value) < 0.15
-    if (near && found < level.count && !menuOpen()) {
+    if (near && !menuOpen()) {
       if (!hold) hold = time
       if (time - hold >= 215) capture(time)
     } else hold = 0
+    const elapsed = opening(time)
+    const ambient =
+      theme === 'victorian' &&
+      !reduced.matches &&
+      !menuOpen() &&
+      unlockStart === null
+    if (ambient) {
+      const beat = Math.floor(time / 690 + 0.5)
+      if (beat !== lastBeat) {
+        lastBeat = beat
+        sound?.beat()
+      }
+      if (time >= nextRelease) {
+        positionSteam.release(time)
+        sound?.vent()
+        nextRelease = time + 9500 + Math.random() * 5700
+      }
+    }
     safe.update(
       value,
-      time < freeze ? 1 : Math.max(0, 1 - distance / level.range) ** 2,
+      listening
+        ? null
+        : time < freeze
+          ? 1
+          : Math.max(0, 1 - distance / level.range) ** 2,
       reduced.matches ? 0 : dt,
       quality,
+      reduced.matches ? 0 : time,
+      elapsed,
+      level.count,
     )
     const shaded = theme === 'victorian' || theme === 'modern'
-    castShadows(theme + value, shaded ? quality : 0)
+    castShadows(theme + value + ':' + elapsed, shaded ? quality : 0)
     contacts(shaded ? quality : 0)
     renderer.render(scene, camera)
     if (theme === 'victorian') positionSteam(camera)
-    if (value !== goal || !gaze.equals(pointer) || hold || time < freeze)
+    if (
+      value !== goal ||
+      !gaze.equals(pointer) ||
+      hold ||
+      time < freeze ||
+      time < noticeUntil ||
+      (unlockStart !== null && !document.body.classList.contains('won'))
+    )
       frame = requestAnimationFrame(draw)
+    else if (ambient) idleTimer = setTimeout(wake, quality === 0 ? 95 : 48)
   }
   function turn(delta, input = 'wheel') {
     if (
@@ -330,7 +445,7 @@ function start() {
   addEventListener(
     'wheel',
     (e) => {
-      if (e.ctrlKey) return
+      if (menuOpen() || e.ctrlKey) return
       e.preventDefault()
       turn(
         Math.sign(e.deltaY) *
@@ -340,6 +455,7 @@ function start() {
     { passive: false },
   )
   addEventListener('keydown', (e) => {
+    if (menuOpen()) return
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
       e.preventDefault()
       turn(['ArrowUp', 'ArrowLeft'].includes(e.key) ? -1 : 1, 'key')
@@ -367,7 +483,10 @@ function start() {
   }
   document.documentElement.addEventListener('pointerleave', recenter)
   addEventListener('blur', recenter)
-  document.addEventListener('visibilitychange', wake)
+  document.addEventListener('visibilitychange', () => {
+    mix()
+    wake()
+  })
   reduced.addEventListener('change', wake)
   addEventListener('pointerup', (e) => {
     if (e.pointerType === 'touch') recenter()
@@ -380,7 +499,13 @@ function start() {
     wake()
   })
   renderer.domElement.addEventListener('webglcontextrestored', wake)
-  themesDialog.onclose = difficulty.onclose = dialog.onclose = wake
+  for (const panel of [themesDialog, difficulty, dialog]) {
+    new MutationObserver(() => {
+      mix()
+      hold = 0
+      wake()
+    }).observe(panel, { attributes: true, attributeFilter: ['open'] })
+  }
   let theme
   themePicker((name) => {
     theme = name

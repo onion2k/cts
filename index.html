@@ -12,11 +12,50 @@
   />
   <title>Crack the Safe 2</title>
   <body>
-    <div id="vault"><div id="door"></div></div>
+    <div id="vault">
+      <section hidden>
+        <svg class="prize" aria-hidden="true" viewBox="0 0 168 100">
+          <defs>
+            <linearGradient id="gold">
+              <stop stop-color="#b46b1c" />
+              <stop offset=".42" stop-color="#ffe48c" />
+              <stop offset="1" stop-color="#dc861c" />
+            </linearGradient>
+            <linearGradient id="face" x2=".25" y2="1">
+              <stop stop-color="#ffd572" />
+              <stop offset="1" stop-color="#ad550d" />
+            </linearGradient>
+            <g id="bar" stroke="#4a270d" stroke-width="1">
+              <path fill="url(#gold)" d="M0 38L7 12 30 0H68L76 24 54 38Z" />
+              <path fill="url(#face)" d="M0 38L7 12H47L54 38Z" />
+              <path stroke="#fff6b7" d="M8 12H47L67 1M47 12L53 36" />
+              <path
+                fill="#924712"
+                stroke="none"
+                d="M27 19l2 4 5 1-4 3 1 5-4-3-4 3 1-5-4-3 5-1Z"
+              />
+            </g>
+          </defs>
+          <use href="#bar" x="12" y="48" />
+          <use href="#bar" x="72" y="48" />
+          <use href="#bar" x="42" y="19" />
+        </svg>
+        <h2>Safe cracked</h2>
+        <div id="result"></div>
+        <button id="again">Play again</button>
+      </section>
+      <div id="door"></div>
+    </div>
     <header>
       <h1>CRACK THE SAFE <i>2</i></h1>
       <nav>
-        <button id="level" aria-haspopup="dialog">Easy</button>
+        <button
+          id="level"
+          title="Difficulty, Stethoscope and vibration"
+          aria-haspopup="dialog"
+        >
+          Easy
+        </button>
         <button
           id="theme"
           aria-label="Choose theme"
@@ -76,9 +115,17 @@
         Medium <small>4 numbers · Alternate directions</small>
       </button>
       <button data-level="2">
-        Expert <small>5 numbers · Alternate with precision</small>
+        Expert <small>5 numbers · Overshoots can cost a number</small>
       </button>
-      <form method="dialog"><button>Cancel</button></form>
+      <label
+        ><input type="checkbox" id="scope" /><span
+          >Stethoscope<small
+            >Use sound and resistance only. Turns sound on.</small
+          ></span
+        ></label
+      >
+      <label><input type="checkbox" id="haptics" checked />Vibration</label>
+      <form method="dialog"><button>Done</button></form>
     </dialog>
     <dialog id="rules">
       <h2>How to play</h2>
@@ -91,39 +138,16 @@
         On Medium and Expert, follow the arrow for each number. If you
         overshoot, back up and approach again in the indicated direction.
       </p>
+      <p>
+        On Expert, going six marks past a target in the required direction
+        releases the previous number. Find it again to continue.
+      </p>
+      <p>
+        Choose Stethoscope under difficulty to hide visual clues. Listen for a
+        bright ringing tick and pause. Muting exits this mode.
+      </p>
       <button id="close">Got it</button>
     </dialog>
-    <section hidden>
-      <svg class="prize" aria-hidden="true" viewBox="0 0 168 100">
-        <defs>
-          <linearGradient id="gold">
-            <stop stop-color="#b46b1c" />
-            <stop offset=".42" stop-color="#ffe48c" />
-            <stop offset="1" stop-color="#dc861c" />
-          </linearGradient>
-          <linearGradient id="face" x2=".25" y2="1">
-            <stop stop-color="#ffd572" />
-            <stop offset="1" stop-color="#ad550d" />
-          </linearGradient>
-          <g id="bar" stroke="#4a270d" stroke-width="1">
-            <path fill="url(#gold)" d="M0 38L7 12 30 0H68L76 24 54 38Z" />
-            <path fill="url(#face)" d="M0 38L7 12H47L54 38Z" />
-            <path stroke="#fff6b7" d="M8 12H47L67 1M47 12L53 36" />
-            <path
-              fill="#924712"
-              stroke="none"
-              d="M27 19l2 4 5 1-4 3 1 5-4-3-4 3 1-5-4-3 5-1Z"
-            />
-          </g>
-        </defs>
-        <use href="#bar" x="12" y="48" />
-        <use href="#bar" x="72" y="48" />
-        <use href="#bar" x="42" y="19" />
-      </svg>
-      <h2>Safe cracked</h2>
-      <div id="result"></div>
-      <button id="again">Play again</button>
-    </section>
     <script type="module" src="/main.js"></script>
   </body>
 </html>

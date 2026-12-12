@@ -37,3 +37,21 @@ export function resistedTurn(position, delta, target, range) {
 export function tickPitch(distance, range) {
   return 1 + 0.16 * Math.max(0, 1 - distance / range) ** 2
 }
+
+// Track a real crossing, including 99 → 0. Backing up to correct a miss
+// disarms the penalty once the player returns to the approach side.
+export const grace = 6
+export function checkSlip(level, found, target, before, after, armed) {
+  if (level !== levels[2] || found === 0 || target == null) return null
+  const sign = direction(found)
+  const travel = (after - before) * sign
+  if (armed != null) {
+    const distance = (after - armed) * sign
+    if (distance >= grace) return 'slip'
+    if (distance >= 0) return armed
+  }
+  const ahead = wrap((target - before) * sign)
+  if (travel <= 0 || travel < ahead) return null
+  const crossing = Math.round(before + sign * ahead)
+  return (after - crossing) * sign >= grace ? 'slip' : crossing
+}

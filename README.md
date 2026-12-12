@@ -4,9 +4,15 @@ Run `npm ci` and `npm run dev` with Node 22.12 or newer. The game needs a WebGL 
 
 Scroll, swipe vertically, drag or use the arrow keys. Listen for the ticks to rise in pitch and feel the dial resist as you approach a number. Pause on the strongest glow to capture it with a double click. Easy accepts three numbers from either direction. Medium requires four alternating approaches. Expert requires five with a tighter capture window. Follow the turn cues. After overshooting, reverse past the number and approach again. Replay generates a fresh combination. If the browser blocks audio on scroll, click or tap the game to enable sound.
 
+Open the difficulty menu to toggle Stethoscope without resetting progress. It enables sound, quiets the background and removes the glow and visual proximity hints. Listen for a ringing tick as you approach in the required direction, then pause. Muting exits Stethoscope. Devices with vibration support also offer a vibration toggle in this menu.
+
+On Expert, passing a target by six marks in the required direction releases the previous number. Recover it and continue with the same combination. There is no penalty on the first number.
+
 Use the palette button to choose Victorian, Blueprint, X-ray or Modern. Switching themes keeps the combination, difficulty and progress. The selection is saved in local storage when available.
 
 - `themes.js` manages the theme picker, blueprint markings and modern door.
+- `mechanism.js` animates the Victorian escapement and the hinged dial, tumblers and bolts.
+- `sound.js` synthesizes the machinery, pressure releases and lock events.
 - `ticks.js` generates the dial sound and limits rapid repeats.
 - `main.js` handles input, Web Audio and rendering.
 - `combination.js` defines the levels, capture windows and direction rules.
@@ -18,4 +24,4 @@ Use the palette button to choose Victorian, Blueprint, X-ray or Modern. Switchin
 - `metal.js` contains the custom GLSL shader, geometry batching and texture helpers.
 - `style.css` handles the overlay, responsive layout and door transition.
 
-The app starts at reduced detail on devices reporting four or fewer logical cores or at most 2 GB of memory. Sustained slow frames reduce the pixel budget and hide secondary gears and disable the shadow pass. The main WebGL scene stops rendering while idle. Two small vent canvases keep the steam moving at up to 30 FPS independently of scene quality. They pause when the tab is hidden or the safe opens and stay still with reduced motion enabled.
+The app starts at reduced detail on devices reporting four or fewer logical cores or at most 2 GB of memory. Sustained slow frames reduce the pixel budget and hide secondary gears and disable the shadow pass. The Victorian balance runs at a lower cadence while idle. Other themes stop rendering while idle. Reduced motion stops idle animation and skips the tumbler and bolt sequence. Two small vent canvases keep the steam moving at up to 30 FPS independently of scene quality. They pause when the tab is hidden or the safe opens and stay still with reduced motion enabled.
