@@ -15,7 +15,7 @@ import '@fontsource/barlow/latin-500.css'
 import '@fontsource/barlow/latin-600.css'
 import './style.css'
 import * as T from 'three'
-import { skylight } from './lighting.js'
+import { skylight, depthPass } from './lighting.js'
 import { light } from './metal.js'
 import { mechanism } from './safe.js'
 
@@ -44,12 +44,13 @@ renderer.setClearColor(0x090b0e)
 $('#door').append(renderer.domElement)
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(40, 1, 100, 3200)
-const depth = 1500
+const depth = 1340
 const pivot = new T.Vector3(0, 0, 156)
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 document.fonts.load('600 26px "Barlow Condensed"').then(start, start)
 function start() {
   const safe = mechanism(scene, low)
+  const contacts = depthPass(renderer, scene, camera)
   const castShadows = skylight(renderer, scene)
   let quality = low ? 0 : 2,
     scale,
@@ -227,8 +228,8 @@ function start() {
     gaze.lerp(pointer, 1 - Math.exp(-dt / 145))
     if (gaze.distanceToSquared(pointer) < 0.000001) gaze.copy(pointer)
     light.set(-290 + gaze.x * 115, 395 + gaze.y * 95)
-    const yaw = reduced.matches ? 0 : gaze.x * 0.215
-    const pitch = reduced.matches ? 0 : gaze.y * 0.14
+    const yaw = reduced.matches ? 0 : 0.105 + gaze.x * 0.188
+    const pitch = reduced.matches ? 0 : 0.048 + gaze.y * 0.129
     camera.position
       .setFromSphericalCoords(depth, Math.PI / 2 - pitch, yaw)
       .add(pivot)
@@ -269,8 +270,10 @@ function start() {
     safe.update(
       value,
       time < freeze ? 1 : Math.max(0, 1 - distance / level.range) ** 2,
+      reduced.matches ? 0 : dt,
     )
     castShadows(value, quality)
+    contacts(quality)
     renderer.render(scene, camera)
     if (value !== goal || !gaze.equals(pointer) || hold || time < freeze)
       frame = requestAnimationFrame(draw)

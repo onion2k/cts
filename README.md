@@ -7,9 +7,10 @@ Scroll, swipe vertically, drag or use the arrow keys. Watch the orange pointer b
 - `main.js` handles input, Web Audio and rendering.
 - `combination.js` defines the levels, capture windows and direction rules.
 - `train.js` calculates tooth profiles, placements, rotation ratios and phases for both gear trains. Run `npm test` to check the gear geometry and game rules.
+- `workshop.js` builds the glass gauges, pipework, cast plates and steam. The needles respond to the dial and proximity to a number.
 - `safe.js` builds the animated dial and mechanical assemblies.
 - `ornament.js` builds the pierced centre plate, curved spokes and rolling bearing cage.
-- `lighting.js` generates the surface map and caches the skylight shadow pass between turns.
+- `lighting.js` generates the surface map and caches the skylight shadow pass between turns. The highest detail setting also uses a camera depth pass for contact shadows.
 - `metal.js` contains the custom GLSL shader, geometry batching and texture helpers.
 - `style.css` handles the overlay, responsive layout and door transition.
 

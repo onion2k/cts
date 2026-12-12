@@ -1,3 +1,4 @@
+import { workshop, mounts } from './workshop.js'
 import { scrollWheel, bearing, medallion } from './ornament.js'
 import { layout, toothProfile } from './train.js'
 import * as T from 'three'
@@ -133,17 +134,18 @@ export function mechanism(scene, low) {
     arms = [],
     extra = group(scene)
   // Deep-set backing plates and drive wheels fill tall and wide viewports.
-  const backing = assembly(scene, 0, 0, -88, 96)
+  const backing = assembly(scene, 0, 0, -183, 96)
   for (let side of [-1, 1]) {
     for (let y of [275, 530, 800]) {
-      backing.ring(0, 253, 1, 0x292c31, 4, 0.6, 0, side * y)
+      backing.ring(0, 253, 1, 0x412b1a, 4, 0.6, 0, side * y)
       backing.ring(196, 213, 4, 0x47494b, 3, 0.5, 0, side * y)
     }
     for (let x of [590, 910, 1230]) {
-      backing.ring(0, 298, 0, 0x232629, 4, 0.6, side * x, 0)
+      backing.ring(0, 298, 0, 0x36251b, 4, 0.6, side * x, 0)
       backing.ring(225, 243, 5, 0x43464a, 4, 0.5, side * x, 0)
     }
   }
+  backing.add(new T.PlaneGeometry(4600, 3200), 0x28180e, 0.12, 0, 0, -18)
   backing.finish()
 
   const { front, back } = layout()
@@ -166,7 +168,7 @@ export function mechanism(scene, low) {
     const wheel = instance(
       g,
       36,
-      [0xb27842, 0xc9934e, 0x777377, 0xb37140, 0x817765][index % 5],
+      [0xb27842, 0xc9934e, 0xa47a4a, 0xb37140, 0x996c46][index % 5],
       true,
     )
     wheels.push([wheel, g])
@@ -184,43 +186,25 @@ export function mechanism(scene, low) {
   }
   if (!low)
     for (const [i, g] of back.entries()) {
-      wheels.push([instance(g, -26, i % 2 ? 0x866239 : 0x535664, false), g])
+      wheels.push([instance(g, -88, i % 2 ? 0xa87642 : 0x745239, false), g])
     }
-  // Bent copper steam lines, brass ferrules and engraved arch supports.
-  const frame = assembly(scene, 0, 0, 87, 120)
-  for (const sign of [-1, 1]) {
-    for (const offset of [0, 25]) {
-      const path = new T.CatmullRomCurve3(
-        [
-          [-970, 190],
-          [-525, 190],
-          [-412, 249],
-          [-334, 327],
-          [-320, 660],
-        ].map(
-          ([x, y]) =>
-            new T.Vector3(sign * (x - offset), sign * (y + offset), 0),
-        ),
-      )
-      frame.add(
-        new T.TubeGeometry(path, 54, offset ? 6 : 9, 14, false),
-        0xb46839,
-      )
-      for (const t of [0.27, 0.295, 0.45, 0.68, 0.71, 0.89]) {
-        const p = path.getPoint(t),
-          d = path.getTangent(t)
-        const collar = new T.CylinderGeometry(
-          offset ? 9 : 13,
-          offset ? 9 : 13,
-          11,
-          20,
-        )
-        frame.add(collar, brass, 0, p.x, p.y, 0, Math.atan2(-d.x, d.y))
-      }
-    }
-  }
-  frame.finish()
+  mounts(scene)
+  const pressure = workshop(scene, low, extra)
   const base = assembly(scene, 0, 0, 125, 240)
+  base.ring(0, 269, -30, 0x513221, 4, 0.4, 0, 0, 36)
+  base.ring(255, 267, -26, brass, 2)
+  for (let i = 0; i < 104; i++) {
+    const a = (tau * i) / 104
+    base.add(
+      new T.BoxGeometry(16, 8, 25),
+      0x946536,
+      0.4,
+      265 * Math.cos(a),
+      265 * Math.sin(a),
+      -42,
+      a,
+    )
+  }
   base.ring(0, 254, 0, 0x302921, 5, 0.5, 0, 0, 66)
   base.ring(250, 255, -13, brass, 1, 0.5, 0, 0, 4)
   base.ring(0, 249, 6, brass, 4)
@@ -229,7 +213,8 @@ export function mechanism(scene, low) {
   base.ring(0, 211, 12, black, 3)
   for (let i = 0; i < 8; i++) {
     const t = ((i + 0.5) * tau) / 8
-    screw(base, 230 * Math.cos(t), 230 * Math.sin(t), 10, 7.4, t + 0.8)
+    if (![0, 3, 4, 7].includes(i))
+      screw(base, 230 * Math.cos(t), 230 * Math.sin(t), 10, 7.4, t + 0.8)
   }
   for (let i = 0; i < 4; i++) {
     const t = (tau * (i + 0.5)) / 4
@@ -267,7 +252,7 @@ export function mechanism(scene, low) {
     knob.box(10, 2.8, 2.2, black, 201 * Math.cos(t), 201 * Math.sin(t), t)
   }
   knob.ring(0, 198, 6, gold, 2.5)
-  knob.ring(0, 193, 9, 0x1e2125, 3)
+  knob.ring(0, 193, 9, 0x27231f, 3)
   knob.ring(108, 111, 11, steel, 1)
   knob.ring(0, 107, 13, black, 3)
   knob.ring(0, 100, 17, brass, 3)
@@ -352,10 +337,11 @@ export function mechanism(scene, low) {
   )
   return {
     extra,
-    update(value, heat) {
+    update(value, heat, dt) {
       const angle = (value * tau) / 100
       dial.rotation.z = angle
       race(angle)
+      pressure(angle, heat, dt)
       wheels.forEach(
         ([g, gear]) => (g.rotation.z = gear.phase + gear.speed * angle),
       )

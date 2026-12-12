@@ -42,12 +42,12 @@ body:before {
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(#010205df, transparent 21%, transparent 65%, #020305f0),
+    linear-gradient(#110901db, transparent 21%, transparent 65%, #0c0601ed),
     radial-gradient(
       ellipse closest-side,
       transparent 52%,
-      #01010440 95%,
-      #010103a6 145%
+      #0d070421 95%,
+      #0b05028c 145%
     );
 }
 .won #door {

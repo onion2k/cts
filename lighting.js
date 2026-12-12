@@ -95,3 +95,47 @@ export function skylight(renderer, scene) {
     scene.overrideMaterial = null
   }
 }
+
+// Screen-space contact shading uses only opaque metal. At lower detail the
+// fixed skylight and analytic recess shading still work without this pass.
+export const contact = {
+  cameraDepth: { value: null },
+  useContact: { value: false },
+  viewSize: { value: new T.Vector2() },
+  clipRange: { value: new T.Vector2() },
+}
+export function depthPass(renderer, scene, camera) {
+  let buffer
+  const depthOnly = new T.MeshBasicMaterial({ colorWrite: false })
+  return (quality) => {
+    contact.useContact.value = quality === 2
+    if (quality < 2) {
+      if (buffer) {
+        buffer.dispose()
+        buffer = null
+        contact.cameraDepth.value = null
+      }
+      return
+    }
+    renderer.getDrawingBufferSize(contact.viewSize.value)
+    const { x, y } = contact.viewSize.value
+    const w = Math.ceil(x * 0.66),
+      h = Math.ceil(y * 0.66)
+    if (!buffer) {
+      buffer = new T.WebGLRenderTarget(w, h, {
+        depthTexture: new T.DepthTexture(w, h),
+      })
+      contact.cameraDepth.value = buffer.depthTexture
+    }
+    buffer.setSize(w, h)
+    contact.clipRange.value.set(camera.near, camera.far)
+    const layers = camera.layers.mask
+    camera.layers.set(1)
+    scene.overrideMaterial = depthOnly
+    renderer.setRenderTarget(buffer)
+    renderer.render(scene, camera)
+    renderer.setRenderTarget(null)
+    scene.overrideMaterial = null
+    camera.layers.mask = layers
+  }
+}
