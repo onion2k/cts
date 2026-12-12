@@ -10,9 +10,11 @@
     rel="icon"
     href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2714%27 stroke=%27orange%27 fill=%27black%27/%3E%3C/svg%3E"
   />
+  <link rel="manifest" href="./game.webmanifest" />
+  <link rel="apple-touch-icon" href="./safe-192.png" />
   <title>Crack the Safe 2</title>
-  <script type="module" crossorigin src="./assets/index-BuRpy-3D.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-S5GloIxR.css">
+  <script type="module" crossorigin src="./assets/index-Cw4Yot0l.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Dq8tSL2K.css">
 
   <body>
     <div id="vault">
@@ -45,6 +47,8 @@
         </svg>
         <h2>Safe cracked</h2>
         <div id="result"></div>
+        <div id="personal"></div>
+        <dl id="score"></dl>
         <button id="again">Play again</button>
       </section>
       <div id="door"></div>
@@ -84,6 +88,22 @@
             <path class="off" d="m16 9 6 6m0-6-6 6" />
           </svg>
         </button>
+        <button
+          id="stats"
+          aria-label="Statistics"
+          title="Statistics"
+          aria-haspopup="dialog"
+        >
+          <svg viewBox="0 0 24 24">
+            <path d="M3 20h18M5 16v-5m7 5V4m7 12V8" stroke-width="2.6" />
+          </svg>
+        </button>
+        <button id="fullscreen" hidden>
+          <svg viewBox="0 0 24 24">
+            <path class="enter" d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" />
+            <path class="exit" d="M9 4v5H4m16 0h-5V4M4 15h5v5m6 0v-5h5" />
+          </svg>
+        </button>
         <button id="help" aria-label="How to play" title="How to play">
           ?
         </button>
@@ -98,6 +118,19 @@
         ><b></b>
       </div>
     </footer>
+    <div role="status" id="status"></div>
+    <dialog id="statistics" aria-labelledby="stats-title">
+      <h2 id="stats-title">Statistics</h2>
+      <p id="total"></p>
+      <div id="records"></div>
+      <p>
+        Travel counts rotations in both directions. Error is the average
+        distance from each number in dial marks. Streak counts consecutive
+        solves without overshooting.
+      </p>
+      <small id="storage"></small>
+      <form method="dialog"><button>Done</button></form>
+    </dialog>
     <dialog id="themes" aria-labelledby="theme-title">
       <h2 id="theme-title">Choose theme</h2>
       <div class="options">
@@ -149,6 +182,7 @@
         Choose Stethoscope under difficulty to hide visual clues. Listen for a
         bright ringing tick and pause. Muting exits this mode.
       </p>
+      <p id="offline"></p>
       <button id="close">Got it</button>
     </dialog>
   </body>
