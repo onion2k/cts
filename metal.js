@@ -1,23 +1,58 @@
+import { finishMap, shadows } from './lighting.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 export const light = new T.Vector2(-210, 330)
 const metal = new T.ShaderMaterial({
-  uniforms: { light: { value: light } },
+  uniforms: {
+    ...shadows,
+    roll: { value: new T.Vector2(1, 0) },
+    finishTex: { value: finishMap() },
+    light: { value: light },
+  },
   vertexShader: `
  attribute vec3 tint;
  attribute vec3 grain;
+ uniform vec2 roll;
  varying vec3 P,N,C,G;
+ varying vec2 axisXY;
  void main(){
   P=(modelMatrix*vec4(position,1.)).xyz;
   N=mat3(modelMatrix)*normal;
   C=tint;
   G=grain;
+  if(grain.z< -1.5) G.xy=mat2(roll.x,-roll.y,roll.y,roll.x)*grain.xy;
+  axisXY=mat2(modelMatrix)*grain.xy;
   gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
  }`,
   fragmentShader: `
  varying vec3 P,N,C,G;
+ varying vec2 axisXY;
  uniform vec2 light;
+ uniform sampler2D finishTex,shadowDepth;
+ uniform mat4 toLight;
+ uniform bool softShadows;
+ float exposure(vec3 p){
+   if(!softShadows) return 1.;
+   vec3 q=(toLight*vec4(p,1.)).xyz*.5+.5;
+   if(any(greaterThan(abs(q.xy-.5),vec2(.495))))return 1.;
+   float shade=0.;
+   for(int i=0;i<9;i++){
+    float a=2.4*float(i);
+    vec2 offset=vec2(cos(a),sin(a))*sqrt(float(i))*.00088;
+    float gap=q.z-texture2D(shadowDepth,q.xy+offset).r;
+    shade+=smoothstep(.0014,.0038,gap);
+   }
+   return 1.-.055*shade;
+ }
+ // Reflected studio windows and brass bounce from below the workbench.
+ vec3 workshop(vec3 r){
+   vec3 sky=mix(vec3(.21,.14,.085),vec3(.29,.36,.44),smoothstep(-.3,.6,r.y));
+   float pane=smoothstep(.73,.98,dot(r,normalize(vec3(-.6,.82,.4))));
+   float strip=smoothstep(.87,.99,dot(r,normalize(vec3(.9,.32,.15))));
+   float floorLight=smoothstep(.86,.99,dot(r,normalize(vec3(.32,-.82,.34))));
+   return sky+vec3(1.,.93,.77)*pane*1.5+vec3(.73,.88,1.)*strip+vec3(.92,.58,.3)*floorLight;
+ }
  float hash(vec2 p){
   vec3 p3=fract(vec3(p.xyx)*.1031);
   p3+=dot(p3,p3.yzx+33.33);
@@ -30,7 +65,9 @@ const metal = new T.ShaderMaterial({
   vec3 view=normalize(cameraPosition-P);
   vec3 halfway=normalize(l+view);
   float r=length(G.xy);
-  vec2 radial=G.xy/max(.001,r);
+  vec2 radial=axisXY/max(.001,r);
+  vec3 wear=texture2D(finishTex,G.xy/195.).rgb-.5;
+  float stain=wear.r+.48*texture2D(finishTex,G.xy/69.).r-.24;
   float groove=hash(vec2(floor(r*3.),7.))-.5;
   float dust=hash(floor(G.xy*2.))-.5;
   float facing=max(0.,dot(n,l));
@@ -46,22 +83,52 @@ const metal = new T.ShaderMaterial({
   // Bright bevels and darker side walls give the cast parts a readable profile.
   float bevel=smoothstep(.12,.62,n.z)*edge;
   float rim=pow(max(0.,dot(n,normalize(vec3(.8,-.65,.48)))),8.);
-  env+=edge*(.92*pow(facing,3.)+.22*spec+.65*rim)+.22*bevel;
+  env+=edge*(.92*pow(facing,3.)+.22*spec+.65*rim)+.33*bevel;
   env*=.68+.32*smoothstep(.04,.6,n.z);
   float ao=mix(.46,1.,smoothstep(232.,308.,length(P.xy)));
-  vec3 color=C*env+vec3(.018*spec+.02*dust);
+  vec3 refl=reflect(-view,n);
+  vec3 sky=workshop(refl);
+  vec3 alloy=C*vec3(1.,.99,.96);
+  float patina=smoothstep(.02,.18,-stain)*smoothstep(.02,.25,C.r-C.b);
+  alloy=mix(alloy,vec3(.17,.26,.24),patina*.37);
+  float textureDetail=stain*.74+wear.g*.51+wear.b*.29;
+  vec3 color=alloy*(env*.88+textureDetail)+vec3(.018*spec+.02*dust);
+  color+=sky*(.047+.62*edge)*mix(vec3(1.),C,.61);
+  color+=vec3(1.,.86,.61)*pow(side,16.)*max(G.z,0.)*.085;
   // Contact shading on the numbered face below the projecting grip.
   if(P.z>146. && P.z<158.){
     float grip=length(P.xy-vec2(5.,-7.));
     color*=mix(.47,1.,smoothstep(94.,128.,grip));
   }
-  if(P.z<5.)color*=.7;
+  if(P.z<5.)color*=.61;
   if(P.z<110.)color*=ao*(.62+.12*pool);
-  if(G.z<0.){
-   float facet=dot(n,normalize(vec3(-.45,.65,.6)));
-   float fire=pow(max(0.,dot(n,halfway)),32.);
-   color=C*(.26+.83*abs(facet)+.32*facing)+vec3(1.,.87,.7)*fire*.7;
+  if(P.z>200.5 && P.z<201.5 && length(P.xy)<72.){
+   // Tarnish and self-shading at the base of the pierced medallion.
+   color*=.76+.18*smoothstep(34.,54.,length(P.xy));
   }
+  if(G.z< -1.5){
+   // Polished steel balls reflect the dark race, its brass lip and the skylight.
+   float horizon=smoothstep(-.08,.04,refl.y);
+   vec3 base=mix(vec3(.32,.20,.12),vec3(.47,.55,.61),horizon);
+   color=base*(.46+.59*abs(refl.y))+sky*.53+vec3(.8)*pow(max(0.,dot(n,halfway)),32.);
+   color+=textureDetail*.6;
+   color*=.55+.45*smoothstep(0.,.8,n.z);
+  }else if(G.z<0.){
+   // A dark girdle and a coloured glint opposite the reflected window.
+   float crown=max(0., dot(n,view));
+   float fire=pow(max(0.,dot(n,halfway)),92.);
+   float bounce=pow(max(0.,dot(n,normalize(vec3(.42,-.61,.63)))),5.);
+   color=C*(.21+.76*crown+.83*bounce)+sky*.12;
+   color+=vec3(1.,.91,.8)*fire*1.45+vec3(.24,.18,.1)*pow(crown,14.);
+   color*=.59+.41*smoothstep(.16,.59,crown);
+  }
+  float visibility=exposure(P);
+  color*=mix(vec3(.78,.88,1.),vec3(1.),visibility)*visibility;
+  // Cool shadows and a soft shoulder on bright metal.
+  color+=vec3(.002,.015,.027)*(1.-smoothstep(.02,.42,color.r));
+  color= max(vec3(0.),(color-.23)*1.08+.219);
+  vec3 excess=max(color-.78,0.);
+  color=min(color,vec3(.78))+.22*(1.-exp(-excess/.25));
   gl_FragColor=vec4(color,1.);
  }`,
 })
@@ -163,7 +230,9 @@ export function assembly(parent, x, y, z, segments = 160) {
     )
   }
   function finish() {
-    root.add(new T.Mesh(mergeGeometries(pieces), metal))
+    const mesh = new T.Mesh(mergeGeometries(pieces), metal)
+    mesh.layers.enable(1)
+    root.add(mesh)
     pieces.length = 0
     return root
   }
@@ -185,4 +254,47 @@ export function decal(parent, size, z, paint, res = 1024) {
   mesh.position.z = z
   parent.add(mesh)
   return mesh
+}
+
+// The alpha of the painted lettering defines the floor of each incision.
+// Sample the two lips in the light direction, transformed into local space.
+export function inscribe(parent, size, z, paint, res = 1024) {
+  const plate = decal(parent, size, z, paint, res)
+  const ink = plate.material.map
+  ink.colorSpace = T.NoColorSpace
+  plate.material.dispose()
+  plate.material = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: {
+      ink: { value: ink },
+      light: { value: light },
+      width: { value: size },
+    },
+    vertexShader: `
+   varying vec2 coord, across;
+   uniform vec2 light;
+   uniform float width;
+   void main(){
+    vec4 world=modelMatrix*vec4(position,1.);
+    vec2 source=normalize(light-world.xy+(cameraPosition.xy-world.xy)*.24);
+    across=source*mat2(modelMatrix)*.93/width;
+    coord=uv;
+    gl_Position=projectionMatrix*viewMatrix*world;
+   }`,
+    fragmentShader: `
+   varying vec2 coord,across;
+   uniform sampler2D ink;
+   void main(){
+    vec4 floorColor=texture2D(ink,coord);
+    float nearLip=texture2D(ink,coord-across).a;
+    float farLip=texture2D(ink,coord+across).a;
+    float relief=farLip-nearLip;
+    vec3 face=floorColor.rgb/max(.01,floorColor.a);
+    vec3 cut=mix(vec3(.045,.029,.018),vec3(.91,.75,.5),smoothstep(.04,.95,relief));
+    vec3 surface=mix(cut,face*(.98+.19*relief),smoothstep(.04,.68,floorColor.a));
+    gl_FragColor=vec4(surface,max(floorColor.a,max(nearLip,farLip)*.8));
+   }`,
+  })
+  return plate
 }

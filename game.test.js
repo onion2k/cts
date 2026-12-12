@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { layout, toothProfile, moduleSize } from './train.js'
+import { bearingMotion, layout, toothProfile, moduleSize } from './train.js'
 import { combination, direction, levels, diff, aligned } from './combination.js'
 
 const tau = 2 * Math.PI
@@ -53,3 +53,13 @@ for (const level of levels) {
     },
   )
 }
+
+test('bearing has no slip at either race', () => {
+  const inner = 206,
+    radius = 6.1
+  const { pitch, orbit, spin } = bearingMotion(inner, radius)
+  const centreSpeed = pitch * orbit,
+    rimSpeed = (spin + orbit) * radius
+  assert.ok(Math.abs(centreSpeed + rimSpeed) < 1e-8)
+  assert.ok(Math.abs(centreSpeed - rimSpeed - inner) < 1e-8)
+})

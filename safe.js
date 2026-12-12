@@ -1,6 +1,7 @@
+import { scrollWheel, bearing, medallion } from './ornament.js'
 import { layout, toothProfile } from './train.js'
 import * as T from 'three'
-import { assembly, group, decal } from './metal.js'
+import { assembly, group, decal, inscribe } from './metal.js'
 
 const tau = Math.PI * 2
 const iron = 0x42474e,
@@ -17,11 +18,12 @@ function screw(a, x, y, z, r, angle) {
 function jewel(a, x, y, z, r, color) {
   a.ring(0, r * 1.38, z, black, 1, 0.4, x, y)
   a.ring(0, r * 1.25, z + 2, gold, 1.8, 0.6, x, y)
-  const gem = new T.IcosahedronGeometry(r, 1)
+  const gem = new T.IcosahedronGeometry(r, 2)
+  gem.computeVertexNormals()
   gem.scale(1, 1, 0.65)
   a.add(gem, color, -1, x, y, z + 2)
 }
-function gear(parent, { x, y, r, n }, z, color, front) {
+function gear(parent, { x, y, r, n }, z, color, front, low) {
   const spokes = n > 40 ? 8 : 6
   const a = assembly(parent, x, y, z, front ? 72 : 44)
   const s = new T.Shape()
@@ -37,17 +39,26 @@ function gear(parent, { x, y, r, n }, z, color, front) {
     }
   }
   s.closePath()
-  for (let i = 0; i < spokes; i++) {
-    const p = new T.Path()
-    const t = (tau * i) / spokes
-    if (r > 86) {
-      p.absarc(0, 0, r * 0.76, t + 0.066, t + tau / spokes - 0.066, false)
-      p.absarc(0, 0, r * 0.33, t + tau / spokes - 0.18, t + 0.18, true)
-    } else
-      p.absarc(Math.cos(t) * r * 0.54, Math.sin(t) * r * 0.54, r * 0.15, 0, tau)
-    p.closePath()
-    s.holes.push(p)
-  }
+  const ornate = front && r > 86 && n !== 84
+  if (ornate) scrollWheel(a, s, r, spokes, n % 4 === 0 ? 1 : -1, !low)
+  else
+    for (let i = 0; i < spokes; i++) {
+      const p = new T.Path()
+      const t = (tau * i) / spokes
+      if (r > 86) {
+        p.absarc(0, 0, r * 0.76, t + 0.066, t + tau / spokes - 0.066, false)
+        p.absarc(0, 0, r * 0.33, t + tau / spokes - 0.18, t + 0.18, true)
+      } else
+        p.absarc(
+          Math.cos(t) * r * 0.54,
+          Math.sin(t) * r * 0.54,
+          r * 0.15,
+          0,
+          tau,
+        )
+      p.closePath()
+      s.holes.push(p)
+    }
   a.shape(s, 0, color, 1.4, 0.75, 0.4, front ? 13 : 9)
   if (!front) {
     a.ring(0, r * 0.25, 4, brass, 2)
@@ -55,13 +66,18 @@ function gear(parent, { x, y, r, n }, z, color, front) {
   }
   a.ring(r * 0.788, r * 0.824, 1, color, 1)
   a.ring(r * 0.84, r * 0.851, 1, black, 0.25)
-  for (let j = 0; j < spokes; j++) {
-    const t = (tau * j) / spokes
-    const u = Math.cos(t),
-      v = Math.sin(t)
-    if (r > 86) a.box(r * 0.44, 3, 0, dark, r * 0.535 * u, r * 0.535 * v, t)
-    a.ring(0, 3, 1.5, gold, 1, 0.5, r * 0.805 * u, r * 0.805 * v)
+  if (ornate) {
+    a.ring(0.764 * r, 0.784 * r, 1.3, 0xe3af67, 0.65)
+    a.ring(0.305 * r, 0.331 * r, 1.1, 0xce9e60, 0.7)
   }
+  if (!ornate)
+    for (let j = 0; j < spokes; j++) {
+      const t = (tau * j) / spokes
+      const u = Math.cos(t),
+        v = Math.sin(t)
+      if (r > 86) a.box(r * 0.44, 3, 0, dark, r * 0.535 * u, r * 0.535 * v, t)
+      a.ring(0, 3, 1.5, gold, 1, 0.5, r * 0.805 * u, r * 0.805 * v)
+    }
   a.ring(0, r * 0.3, 3, dark, 2)
   a.ring(0, r * 0.27, 6, color, 2)
   a.ring(0, r * 0.19, 8, iron, 1)
@@ -82,9 +98,29 @@ function arm(parent, x, y, z, length, angle) {
   hole.closePath()
   s.holes.push(hole)
   a.shape(s, 0, 0x996036, 2.5, 0.35, 2.5, 11)
+  // Raised stringing follows the taper of the lever beside the cutout.
+  for (const side of [-1, 1]) {
+    const rail = new T.CatmullRomCurve3([
+      new T.Vector3(23, side * 18, 0),
+      new T.Vector3(46, side * 21, 0),
+      new T.Vector3(length - 46, side * 15, 0),
+      new T.Vector3(length - 17, side * 12, 0),
+    ])
+    a.add(new T.TubeGeometry(rail, 20, 1.35, 7, false), gold, 0.24)
+    for (const t of [0.13, 0.92]) {
+      const p = rail.getPoint(t)
+      a.ring(0, 2.9, 1.6, 0x442f27, 0.8, 0.6, p.x, p.y)
+      a.ring(0, 1.8, 2.3, gold, 0.7, 0.6, p.x, p.y)
+    }
+  }
   a.ring(0, 21, -12, dark, 2, 0.4, 0, 0, 29)
   a.ring(0, 28, 3, dark, 2)
   a.ring(0, 24, 6, brass, 2)
+  a.ring(19, 22, 7, 0x553125, 0.7)
+  for (let i = 0; i < 12; i++) {
+    const t = (i * tau) / 12
+    a.ring(0, 1.2, 8, gold, 0.5, 0.3, 20.5 * Math.cos(t), 20.5 * Math.sin(t))
+  }
   jewel(a, 0, 0, 8, 15, 0x991329)
   screw(a, length, 0, 3, 12, 2)
   const g = a.finish()
@@ -117,7 +153,7 @@ export function mechanism(scene, low) {
     const parent = detailed ? scene : extra
     const key = [g.n, color, detailed].join('/')
     if (!templates.has(key)) {
-      const part = gear(parent, g, z, color, detailed)
+      const part = gear(parent, g, z, color, detailed, low)
       templates.set(key, part)
       return part
     }
@@ -184,22 +220,12 @@ export function mechanism(scene, low) {
     }
   }
   frame.finish()
-  const shadowMaterial = new T.MeshBasicMaterial({ color: 0x030406 })
-  const shadowCasters = low
-    ? []
-    : [...arms, ...wheels.filter(([g]) => g.position.z > 5).map(([g]) => g)]
-  for (const part of shadowCasters) {
-    const shadow = new T.Mesh(part.children[0].geometry, shadowMaterial)
-    shadow.scale.z = 0.001
-    shadow.position.z = -19
-    part.add(shadow)
-  }
   const base = assembly(scene, 0, 0, 125, 240)
   base.ring(0, 254, 0, 0x302921, 5, 0.5, 0, 0, 66)
   base.ring(250, 255, -13, brass, 1, 0.5, 0, 0, 4)
   base.ring(0, 249, 6, brass, 4)
   base.ring(0, 242, 8, 0x30251e, 3)
-  base.ring(210, 218, 11, brass, 2)
+  base.ring(218, 221, 11, brass, 1)
   base.ring(0, 211, 12, black, 3)
   for (let i = 0; i < 8; i++) {
     const t = ((i + 0.5) * tau) / 8
@@ -210,19 +236,30 @@ export function mechanism(scene, low) {
     jewel(base, 230 * Math.cos(t), 230 * Math.sin(t), 10, 9, 0x087360)
   }
   base.finish()
-  decal(base.root, 500, 10, (c) => {
+  inscribe(base.root, 500, 8.25, (c) => {
     c.strokeStyle = '#d9a45c'
-    c.lineWidth = 1
+    c.lineWidth = 1.35
+    // Centre the scrolls between the settings, clear of the screw heads.
+    c.rotate(tau / 32)
     for (let i = 0; i < 16; i++) {
-      c.beginPath()
-      c.moveTo(225, -31)
-      c.bezierCurveTo(249, 11, 212, 24, 226, 0)
-      c.bezierCurveTo(242, -24, 205, -11, 225, 31)
-      c.stroke()
+      for (const sign of [1, -1]) {
+        c.save()
+        c.scale(sign, sign)
+        c.translate(sign * 230, 0)
+        c.beginPath()
+        c.moveTo(0, 0)
+        c.bezierCurveTo(9, -8, 7, -22, 0, -21)
+        c.bezierCurveTo(-9, -19, -4, -10, 0, -15)
+        c.moveTo(0, 0)
+        c.quadraticCurveTo(-10, -7, -4, -28)
+        c.stroke()
+        c.restore()
+      }
       c.rotate(tau / 16)
     }
   })
 
+  const race = bearing(scene, 144, 206, 6.1, 52, low)
   const knob = assembly(scene, 0, 0, 145, 240)
   knob.ring(0, 206, 2, 0x977249, 3, 0.5, 0, 0, 11)
   for (let i = 0; i < 200; i++) {
@@ -250,20 +287,19 @@ export function mechanism(scene, low) {
     )
     knob.box(11, 2, 49, black, 89 * Math.cos(t), 89 * Math.sin(t), t)
   }
-  knob.ring(0, 85, 54, steel, 3)
-  knob.ring(0, 81, 56, 0x32363b, 2, 1.25)
-  knob.ring(68, 69, 57, 0x16191e, 0.4)
+  knob.ring(76, 85, 54, steel, 3)
+  knob.ring(77, 81, 56, 0x32363b, 2, 1.25)
+
   const dial = knob.finish()
-  decal(
+  inscribe(
     dial,
     400,
-    12,
+    9.3,
     (c) => {
       c.textAlign = 'center'
       c.textBaseline = 'middle'
       c.font = '600 26px "Barlow Condensed"'
-      c.shadowColor = '#000'
-      c.shadowOffsetY = 2
+
       for (let i = 0; i < 100; i++) {
         const major = i % 10 === 0
         const w = major ? 3.2 : i % 5 === 0 ? 2.5 : 1.6
@@ -278,36 +314,7 @@ export function mechanism(scene, low) {
     },
     1536,
   )
-  const cap = assembly(scene, 0, 0, 206)
-  const lock = new T.Shape()
-  lock.absarc(0, 9, 13, -1.15, Math.PI + 1.15)
-  lock.lineTo(-10, -23)
-  lock.lineTo(10, -23)
-  lock.closePath()
-  cap.shape(lock, 0, black, 2)
-  cap.finish()
-  decal(
-    cap.root,
-    164,
-    1,
-    (c) => {
-      c.strokeStyle = '#ecc27e'
-      c.lineWidth = 0.8
-      for (let i = 0; i < 48; i++) {
-        c.beginPath()
-        c.ellipse(51, 0, 16, 6, 0.52, 0, tau)
-        c.stroke()
-        c.rotate(tau / 48)
-      }
-      c.lineWidth = 1.4
-      for (const r of [32, 68, 74]) {
-        c.beginPath()
-        c.arc(0, 0, r, 0, tau)
-        c.stroke()
-      }
-    },
-    512,
-  )
+  medallion(scene)
   const pointer = group(scene, 0, 226, 155)
   const mount = assembly(pointer, 0, 0, 0, 48)
   mount.ring(0, 18, 0, dark, 2, 0.45, 0, 0, 19)
@@ -348,20 +355,13 @@ export function mechanism(scene, low) {
     update(value, heat) {
       const angle = (value * tau) / 100
       dial.rotation.z = angle
+      race(angle)
       wheels.forEach(
         ([g, gear]) => (g.rotation.z = gear.phase + gear.speed * angle),
       )
       arms.forEach(
         (g, i) => (g.rotation.z = g.userData.rest + 0.16 * Math.sin(angle + i)),
       )
-      for (const g of shadowCasters) {
-        const shadow = g.children[1]
-
-        shadow.position.x =
-          4 * Math.cos(g.rotation.z) - 7 * Math.sin(g.rotation.z)
-        shadow.position.y =
-          -7 * Math.cos(g.rotation.z) - 4 * Math.sin(g.rotation.z)
-      }
       glow.material.opacity = 0.25 + heat * 0.75
       glow.scale.setScalar(0.54 + heat * 1.3)
     },

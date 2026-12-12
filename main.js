@@ -15,6 +15,7 @@ import '@fontsource/barlow/latin-500.css'
 import '@fontsource/barlow/latin-600.css'
 import './style.css'
 import * as T from 'three'
+import { skylight } from './lighting.js'
 import { light } from './metal.js'
 import { mechanism } from './safe.js'
 
@@ -49,6 +50,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 document.fonts.load('600 26px "Barlow Condensed"').then(start, start)
 function start() {
   const safe = mechanism(scene, low)
+  const castShadows = skylight(renderer, scene)
   let quality = low ? 0 : 2,
     scale,
     center
@@ -64,7 +66,7 @@ function start() {
     renderer.setPixelRatio(
       Math.min(
         devicePixelRatio,
-        [1, 1.25, 2][quality],
+        [1.25, 1.5, 2][quality],
         Math.sqrt([780000, 1550000, 3600000][quality] / (w * h)),
       ),
     )
@@ -268,6 +270,7 @@ function start() {
       value,
       time < freeze ? 1 : Math.max(0, 1 - distance / level.range) ** 2,
     )
+    castShadows(value, quality)
     renderer.render(scene, camera)
     if (value !== goal || !gaze.equals(pointer) || hold || time < freeze)
       frame = requestAnimationFrame(draw)

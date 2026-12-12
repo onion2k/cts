@@ -84,3 +84,11 @@ export function layout() {
   }
   return { front: front.gears, back: back.gears }
 }
+
+// With a fixed outer race, the ball centre travels at half the inner
+// surface speed. The cage carries each ball while it rolls backwards.
+export function bearingMotion(inner, ball) {
+  const pitch = inner + ball
+  const orbit = inner / (2 * pitch)
+  return { pitch, orbit, spin: -inner / (2 * ball) - orbit }
+}
