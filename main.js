@@ -1,3 +1,4 @@
+import { themePicker } from './themes.js'
 import '@fontsource/caveat/latin-600.css'
 import '@fontsource/rye/latin-400.css'
 import {
@@ -7,6 +8,7 @@ import {
   direction,
   aligned,
   combination,
+  resistedTurn,
 } from './combination.js'
 import '@fontsource/barlow-condensed/latin-800-italic.css'
 import '@fontsource/barlow-condensed/latin-600.css'
@@ -17,6 +19,7 @@ import './style.css'
 import * as T from 'three'
 import { skylight, depthPass } from './lighting.js'
 import { light } from './metal.js'
+import { ratchet } from './ticks.js'
 import { steam } from './steam.js'
 import { mechanism } from './safe.js'
 
@@ -26,7 +29,9 @@ let slots = [],
   last = 0,
   winTimer
 const dialog = $('#rules'),
-  difficulty = $('#difficulty')
+  difficulty = $('#difficulty'),
+  themesDialog = $('#themes')
+const menuOpen = () => dialog.open || difficulty.open || themesDialog.open
 const touch = matchMedia('(pointer:coarse)').matches
 const low =
   (navigator.hardwareConcurrency || 8) <= 4 ||
@@ -77,11 +82,13 @@ function start() {
   }
   resize()
   let audio,
+    tick,
     muted = false
   function enable() {
     if (muted || !window.AudioContext) return
     if (!audio) {
       audio = new AudioContext()
+      tick = ratchet(audio)
       audio.onstatechange = syncSound
       syncSound()
     }
@@ -238,10 +245,22 @@ function start() {
       .setFromSphericalCoords(depth, Math.PI / 2 - pitch, yaw)
       .add(pivot)
     camera.lookAt(pivot)
-    value += (goal - value) * (1 - Math.exp(-dt / 58))
+    const notch = Math.round(value)
+    const dragFactor =
+      found === level.count
+        ? 0
+        : Math.max(0, 1 - Math.abs(diff(targets[found] - value)) / level.range)
+    value += (goal - value) * (1 - Math.exp(-dt / (58 + 24 * dragFactor)))
     if (Math.abs(goal - value) < 0.005) value = goal
     const remaining = found === level.count ? 0 : diff(targets[found] - value)
     const distance = Math.abs(remaining)
+    if (
+      found < level.count &&
+      Math.round(value) !== notch &&
+      audio?.state === 'running' &&
+      !muted
+    )
+      tick(distance, level.range)
     const ready = aligned(level, found, last, distance)
     if (found < level.count) {
       const positive = direction(found) > 0
@@ -267,7 +286,7 @@ function start() {
       if (hint.textContent !== tip) hint.textContent = tip
     }
     const near = ready && Math.abs(goal - value) < 0.15
-    if (near && found < level.count && !dialog.open && !difficulty.open) {
+    if (near && found < level.count && !menuOpen()) {
       if (!hold) hold = time
       if (time - hold >= 215) capture(time)
     } else hold = 0
@@ -277,18 +296,18 @@ function start() {
       reduced.matches ? 0 : dt,
       quality,
     )
-    castShadows(value, quality)
-    contacts(quality)
+    const shaded = theme === 'victorian' || theme === 'modern'
+    castShadows(theme + value, shaded ? quality : 0)
+    contacts(shaded ? quality : 0)
     renderer.render(scene, camera)
-    positionSteam(camera)
+    if (theme === 'victorian') positionSteam(camera)
     if (value !== goal || !gaze.equals(pointer) || hold || time < freeze)
       frame = requestAnimationFrame(draw)
   }
-  function turn(delta, continuous = false) {
+  function turn(delta, input = 'wheel') {
     if (
       !delta ||
-      difficulty.open ||
-      dialog.open ||
+      menuOpen() ||
       found === level.count ||
       performance.now() < freeze
     )
@@ -297,7 +316,15 @@ function start() {
     last = Math.sign(delta)
     // A single wheel notch must not skip the whole capture window.
     const limit = level.tolerance * 1.8
-    goal += continuous ? delta : last * Math.min(Math.abs(delta), limit)
+    // Keyboard input stays exactly one number per press.
+    if (input === 'key') goal += delta
+    else
+      goal = resistedTurn(
+        goal,
+        input === 'drag' ? delta : last * Math.min(Math.abs(delta), limit),
+        targets[found],
+        level.range,
+      )
     wake()
   }
   addEventListener(
@@ -315,7 +342,7 @@ function start() {
   addEventListener('keydown', (e) => {
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
       e.preventDefault()
-      turn(['ArrowUp', 'ArrowLeft'].includes(e.key) ? -1 : 1)
+      turn(['ArrowUp', 'ArrowLeft'].includes(e.key) ? -1 : 1, 'key')
     }
   })
   let drag
@@ -329,7 +356,7 @@ function start() {
       T.MathUtils.clamp((center - e.clientY) / (innerHeight * 0.5), -1, 1),
     )
     if (drag != null) {
-      turn((drag - e.clientY) / 8, true)
+      turn((drag - e.clientY) / 8, 'drag')
       drag = e.clientY
     }
     wake()
@@ -353,6 +380,13 @@ function start() {
     wake()
   })
   renderer.domElement.addEventListener('webglcontextrestored', wake)
-  difficulty.onclose = dialog.onclose = wake
+  themesDialog.onclose = difficulty.onclose = dialog.onclose = wake
+  let theme
+  themePicker((name) => {
+    theme = name
+    safe.setTheme(name)
+    renderer.setClearColor(name === 'xray' ? 0x020e13 : 0x090b0e)
+    wake()
+  })
   wake()
 }

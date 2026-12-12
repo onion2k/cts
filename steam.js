@@ -62,7 +62,12 @@ export function steam(door, reduced) {
   function draw(time) {
     frame = 0
     const still = reduced.matches
-    if (document.hidden || door.closest('.won')) return
+    if (
+      document.hidden ||
+      document.body.dataset.theme !== 'victorian' ||
+      door.closest('.won')
+    )
+      return
     if (!still) frame = requestAnimationFrame(draw)
     if (!still && time - last < 1000 / 30 - 1) return
     last = time

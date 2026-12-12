@@ -1,8 +1,9 @@
+import { modernDoor, draftingMarks, themes } from './themes.js'
 import { workshop, mounts } from './workshop.js'
 import { scrollWheel, bearing, medallion } from './ornament.js'
 import { layout, toothProfile } from './train.js'
 import * as T from 'three'
-import { assembly, group, decal, inscribe } from './metal.js'
+import { assembly, group, decal, inscribe, metalStyle } from './metal.js'
 
 const tau = Math.PI * 2
 const iron = 0x42474e,
@@ -130,11 +131,15 @@ function arm(parent, x, y, z, length, angle) {
   return g
 }
 export function mechanism(scene, low) {
+  const mechanics = group(scene)
+  const classic = group(scene)
+  const decoration = group(scene)
+  let modern, drawing
   const wheels = [],
     arms = [],
-    extra = group(scene)
+    extra = group(mechanics)
   // Deep-set backing plates and drive wheels fill tall and wide viewports.
-  const backing = assembly(scene, 0, 0, -183, 96)
+  const backing = assembly(mechanics, 0, 0, -183, 96)
   for (let side of [-1, 1]) {
     for (let y of [275, 530, 800]) {
       backing.ring(0, 253, 1, 0x412b1a, 4, 0.6, 0, side * y)
@@ -152,7 +157,7 @@ export function mechanism(scene, low) {
   // Repeated gears share vertex buffers even though each shaft turns independently.
   const templates = new Map()
   function instance(g, z, color, detailed) {
-    const parent = detailed ? scene : extra
+    const parent = detailed ? mechanics : extra
     const key = [g.n, color, detailed].join('/')
     if (!templates.has(key)) {
       const part = gear(parent, g, z, color, detailed, low)
@@ -175,7 +180,7 @@ export function mechanism(scene, low) {
     if (g.n === 48 || g.n === 32)
       arms.push(
         arm(
-          scene,
+          mechanics,
           g.x,
           g.y,
           78,
@@ -188,9 +193,9 @@ export function mechanism(scene, low) {
     for (const [i, g] of back.entries()) {
       wheels.push([instance(g, -88, i % 2 ? 0xa87642 : 0x745239, false), g])
     }
-  mounts(scene)
-  const pressure = workshop(scene, low)
-  const base = assembly(scene, 0, 0, 125, 240)
+  mounts(decoration)
+  const pressure = workshop(classic, low)
+  const base = assembly(decoration, 0, 0, 125, 240)
   base.ring(0, 269, -30, 0x513221, 4, 0.4, 0, 0, 36)
   base.ring(255, 267, -26, brass, 2)
   for (let i = 0; i < 104; i++) {
@@ -244,7 +249,7 @@ export function mechanism(scene, low) {
     }
   })
 
-  const race = bearing(scene, 144, 206, 6.1, 52, low)
+  const race = bearing(decoration, 144, 206, 6.1, 52, low)
   const knob = assembly(scene, 0, 0, 145, 240)
   knob.ring(0, 206, 2, 0x977249, 3, 0.5, 0, 0, 11)
   for (let i = 0; i < 200; i++) {
@@ -299,7 +304,7 @@ export function mechanism(scene, low) {
     },
     1536,
   )
-  medallion(scene)
+  medallion(decoration)
   const pointer = group(scene, 0, 226, 155)
   const mount = assembly(pointer, 0, 0, 0, 48)
   mount.ring(0, 18, 0, dark, 2, 0.45, 0, 0, 19)
@@ -337,11 +342,22 @@ export function mechanism(scene, low) {
   )
   return {
     extra,
+    setTheme(name) {
+      const mode = themes.indexOf(name)
+      classic.visible = mode === 0
+      mechanics.visible = decoration.visible = name !== 'modern'
+      if (name === 'modern' && !modern) modern = modernDoor(scene)
+      if (modern) modern.root.visible = name === 'modern'
+      if (name === 'blueprint' && !drawing) drawing = draftingMarks(scene)
+      if (drawing) drawing.visible = name === 'blueprint'
+      metalStyle(mode, mechanics)
+    },
     update(value, heat, dt, quality) {
       const angle = (value * tau) / 100
       dial.rotation.z = angle
-      race(angle)
-      pressure(angle, heat, dt, quality)
+      if (decoration.visible) race(angle)
+      if (classic.visible) pressure(angle, heat, dt, quality)
+      if (modern?.root.visible) modern.update(angle)
       wheels.forEach(
         ([g, gear]) => (g.rotation.z = gear.phase + gear.speed * angle),
       )

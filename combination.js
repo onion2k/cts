@@ -23,3 +23,17 @@ export function aligned(level, found, last, distance) {
     distance <= level.tolerance
   )
 }
+
+// Integrate in short steps so a single large drag feels like several small ones.
+export function resistedTurn(position, delta, target, range) {
+  const steps = Math.max(1, Math.ceil(Math.abs(delta) * 4))
+  for (let i = 0; i < steps; i++) {
+    const distance = Math.abs(diff(target - position))
+    const proximity = Math.max(0, 1 - distance / range)
+    position += (delta / steps) * (1 - 0.34 * proximity * proximity)
+  }
+  return position
+}
+export function tickPitch(distance, range) {
+  return 1 + 0.16 * Math.max(0, 1 - distance / range) ** 2
+}

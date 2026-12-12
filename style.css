@@ -447,3 +447,161 @@ button:focus:not(:focus-visible) {
 #hint {
   position: relative;
 }
+.options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 24px 0;
+}
+.options button {
+  padding: 14px 5px;
+  border-radius: 10px;
+  display: grid;
+  gap: 12px;
+  place-items: center;
+}
+.options [aria-pressed='true'] {
+  border-color: var(--orange);
+  color: var(--orange);
+}
+.options button:before {
+  content: '';
+  width: 60px;
+  aspect-ratio: 1;
+  border-radius: 100%;
+  background:
+    radial-gradient(
+      circle,
+      #131517 0 12%,
+      var(--rim) 13% 24%,
+      #112033 25% 36%,
+      transparent 37% 59%,
+      var(--rim) 60% 64%,
+      transparent 65%
+    ),
+    repeating-conic-gradient(var(--rim) 0 3deg, transparent 3deg 15deg),
+    var(--face);
+  box-shadow:
+    0 0 0 2px var(--rim),
+    0 2px 8px #000;
+}
+[data-style='victorian'] {
+  --rim: #dcaa66;
+  --face: #43230f;
+}
+[data-style='blueprint'] {
+  --rim: #d4f1ff;
+  --face: #105695;
+}
+[data-style='xray'] {
+  --rim: #65f7c9;
+  --face: #03372d;
+}
+[data-style='modern'] {
+  --rim: #a3b6cb;
+  --face: #242930;
+}
+body[data-theme='blueprint'] {
+  --accent: #a6e5ff;
+}
+body[data-theme='modern'] {
+  --accent: #80e2ff;
+}
+body[data-theme='xray'] {
+  --accent: #78fbd6;
+}
+body:not([data-theme='victorian']) {
+  --orange: var(--accent);
+  & #door canvas[aria-hidden] {
+    display: none;
+  }
+  & #door:after {
+    background:
+      linear-gradient(#000a, transparent 19% 68%, #020811ef),
+      radial-gradient(ellipse, transparent 42%, #02091755);
+  }
+  & h1 {
+    font-family: 'Barlow Condensed';
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    color: #effaff;
+  }
+  & h1 i {
+    color: var(--accent);
+  }
+  & #level {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: #07141ed9;
+  }
+  & #code span {
+    color: #effaff;
+    text-shadow: 0 1px 5px #000;
+  }
+  & #code span:after {
+    background: #d2e8f8;
+  }
+  & #code .active:after {
+    background: var(--accent);
+  }
+  & #code:before {
+    background: radial-gradient(ellipse, #020a10ed, transparent 72%);
+  }
+}
+body[data-theme='xray'] #door:after {
+  background:
+    repeating-linear-gradient(#010e1433 0px 1px, transparent 1px 4px),
+    linear-gradient(#000a, transparent 25% 70%, #000e);
+}
+@media (max-width: 450px) {
+  header {
+    padding: 0 12px;
+  }
+  nav {
+    gap: 5px;
+  }
+  nav button {
+    width: 34px;
+    height: 34px;
+  }
+  #level {
+    padding: 0 8px;
+  }
+  h1 {
+    white-space: normal;
+    max-width: 34vw;
+    font-size: clamp(16px, 4.65vw, 21px);
+  }
+}
+@media (max-width: 360px) {
+  nav {
+    gap: 3px;
+  }
+  nav button {
+    width: 30px;
+    height: 30px;
+  }
+  header {
+    padding: 0 7px;
+  }
+  #level {
+    font-size: 13px;
+  }
+}
+@media (max-height: 500px) {
+  .options {
+    margin: 12px 0;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+  }
+  .options button {
+    font-size: 14px;
+  }
+  .options button:before {
+    width: 40px;
+  }
+  #themes {
+    padding: 14px;
+    width: min(95vw, 460px);
+  }
+}

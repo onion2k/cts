@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 export const light = new T.Vector2(-210, 330)
 const metal = new T.ShaderMaterial({
   uniforms: {
+    styleId: { value: 0 },
     ...shadows,
     ...contact,
     roll: { value: new T.Vector2(1, 0) },
@@ -33,6 +34,7 @@ const metal = new T.ShaderMaterial({
  uniform sampler2D finishTex,shadowDepth;
  uniform mat4 toLight;
  uniform bool softShadows,useContact;
+ uniform int styleId;
  uniform sampler2D cameraDepth;
  uniform vec2 viewSize,clipRange;
  float eyeDepth(float d){
@@ -86,6 +88,24 @@ const metal = new T.ShaderMaterial({
   vec3 halfway=normalize(l+view);
   float r=length(G.xy);
   vec2 radial=axisXY/max(.001,r);
+  if(styleId==1||styleId==2){
+   float line=1.-smoothstep(.74,.999,n.z);
+   float focus=smoothstep(-120.,150.,P.z);
+   vec2 coord=P.xy/22.;
+   vec2 grid=abs(fract(coord-.5)-.5)/max(fwidth(coord),vec2(.001));
+   float rule=1.-smoothstep(.0,.9,min(grid.x,grid.y));
+   if(styleId==1){
+    vec3 paper=vec3(.028,.17,.36)+vec3(.04,.12,.205)*focus;
+    paper+=vec3(.08,.19,.21)*rule*.46;
+    vec3 ink=mix(vec3(.27,.61,.85),vec3(.82,.96,1.),focus);
+    gl_FragColor=vec4(mix(paper,ink,.84*line)+.018*hash(P.xy),1.);
+   }else{
+    float edge=pow(1.-abs(dot(n,view)),.7);
+    vec3 film=vec3(.04,.62,.52)*(.12+.2*edge);
+    gl_FragColor=vec4(film+vec3(.48,1.,.88)*line*.84,1.);
+   }
+   return;
+  }
   vec3 wear=texture2D(finishTex,G.xy/195.).rgb-.5;
   float stain=wear.r+.48*texture2D(finishTex,G.xy/69.).r-.24;
   float groove=hash(vec2(floor(r*3.),7.))-.5;
@@ -141,6 +161,20 @@ const metal = new T.ShaderMaterial({
    color=C*(.21+.76*crown+.83*bounce)+sky*.12;
    color+=vec3(1.,.91,.8)*fire*1.45+vec3(.24,.18,.1)*pow(crown,14.);
    color*=.59+.41*smoothstep(.16,.59,crown);
+  }
+  if(styleId==3){
+    float gray=dot(C,vec3(.28,.55,.17));
+    vec3 steel=vec3(.84,.92,1.)*gray;
+    vec3 finish=steel*(env*.82+.08*dust)+sky*.22*edge;
+    if(P.z<59.){
+
+     float strip=pow(max(0.,dot(n,normalize(vec3(-.35,.42,.83)))),12.);
+     finish=steel*(.4+.7*facing+1.4*strip+groove*.075);
+    }
+    if(C.g>C.r+.4)finish=vec3(.2,.85,1.);
+    if(P.z>150.&&P.z<155.)finish*=.65;
+    gl_FragColor=vec4(finish*exposure(P)*contactShade(),1.);
+    return;
   }
   // Exposed edges are burnished through the oxide, with wear tied to
   // the metal coordinates so the pattern turns with its part.
@@ -316,6 +350,7 @@ export function inscribe(parent, size, z, paint, res = 1024) {
     depthWrite: false,
     uniforms: {
       ink: { value: ink },
+      styleId: metal.uniforms.styleId,
       light: { value: light },
       width: { value: size },
     },
@@ -333,6 +368,7 @@ export function inscribe(parent, size, z, paint, res = 1024) {
     fragmentShader: `
    varying vec2 coord,across;
    uniform sampler2D ink;
+   uniform int styleId;
    void main(){
     vec4 floorColor=texture2D(ink,coord);
     float nearLip=texture2D(ink,coord-across).a;
@@ -341,8 +377,36 @@ export function inscribe(parent, size, z, paint, res = 1024) {
     vec3 face=floorColor.rgb/max(.01,floorColor.a);
     vec3 cut=mix(vec3(.045,.029,.018),vec3(.91,.75,.5),smoothstep(.04,.95,relief));
     vec3 surface=mix(cut,face*(.98+.19*relief),smoothstep(.04,.68,floorColor.a));
+    if(styleId!=0){
+     vec3 accent=styleId==2?vec3(.44,1.,.83):vec3(.66,.91,1.);
+     surface=mix(accent,vec3(.97,1.,1.),smoothstep(.74,.92,face.b))*(.96+.13*relief);
+    }
     gl_FragColor=vec4(surface,max(floorColor.a,max(nearLip,farLip)*.8));
    }`,
   })
   return plate
+}
+
+// The radiograph accumulates light through the clockwork, while the scale
+// remains opaque so the marks and the capture pointer are always readable.
+const radiograph = new T.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  blending: T.AdditiveBlending,
+  vertexShader: `varying vec3 n; varying float z;
+ void main(){n=normalMatrix*normal;z=(modelMatrix*vec4(position,1.)).z;
+ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader: `varying vec3 n; varying float z;
+ void main(){
+ float rim=pow(1.-abs(normalize(n).z),.65);
+ float brightness=(.048+.54*rim)*mix(.45,1.,smoothstep(-120.,75.,z));
+ gl_FragColor=vec4(vec3(.29,.95,.83)*brightness,1.);
+ }`,
+})
+export function metalStyle(mode, mechanics) {
+  metal.uniforms.styleId.value = mode
+  mechanics.traverse((obj) => {
+    if (obj.material === metal || obj.material === radiograph)
+      obj.material = mode === 2 ? radiograph : metal
+  })
 }

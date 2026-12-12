@@ -17,6 +17,24 @@
       <h1>CRACK THE SAFE <i>2</i></h1>
       <nav>
         <button id="level" aria-haspopup="dialog">Easy</button>
+        <button
+          id="theme"
+          aria-label="Choose theme"
+          title="Choose theme"
+          aria-haspopup="dialog"
+        >
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M12 2a10 10 0 1 0 0 20c2.4 0 3.1-1.6 2-3.4-1.2-2 .1-3.6 2-3.6h2c3 0 4-2.2 4-4C22 6 17.5 2 12 2Z"
+            />
+            <g fill="currentColor" stroke="none">
+              <circle cx="6" cy="13" r="1.6" />
+              <circle cx="8" cy="8" r="1.6" />
+              <circle cx="13" cy="6.5" r="1.6" />
+              <circle cx="17.5" cy="10" r="1.6" />
+            </g>
+          </svg>
+        </button>
         <button id="sound" aria-label="Mute sound" title="Mute sound">
           <svg viewBox="0 0 24 24">
             <path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor" />
@@ -38,6 +56,16 @@
         ><b></b>
       </div>
     </footer>
+    <dialog id="themes" aria-labelledby="theme-title">
+      <h2 id="theme-title">Choose theme</h2>
+      <div class="options">
+        <button data-style="victorian">Victorian</button>
+        <button data-style="blueprint">Blueprint</button>
+        <button data-style="xray">X-ray</button>
+        <button data-style="modern">Modern</button>
+      </div>
+      <form method="dialog"><button>Cancel</button></form>
+    </dialog>
     <dialog id="difficulty">
       <h2>Difficulty</h2>
       <p>Changing difficulty starts a new safe.</p>
@@ -56,8 +84,8 @@
       <h2>How to play</h2>
       <p>Scroll, swipe vertically or use the arrow keys to turn the dial.</p>
       <p>
-        The pointer glows brighter near a number. Slow down and pause there to
-        hear the click and lock it in.
+        Near a number, the ticks rise in pitch, the dial resists a little and
+        the pointer brightens. Pause for the double click to lock it in.
       </p>
       <p>
         On Medium and Expert, follow the arrow for each number. If you

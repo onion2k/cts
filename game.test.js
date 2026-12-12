@@ -1,7 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { bearingMotion, layout, toothProfile, moduleSize } from './train.js'
-import { combination, direction, levels, diff, aligned } from './combination.js'
+import {
+  resistedTurn,
+  tickPitch,
+  combination,
+  direction,
+  levels,
+  diff,
+  aligned,
+} from './combination.js'
 
 const tau = 2 * Math.PI
 for (const [name, gears] of Object.entries(layout())) {
@@ -62,4 +70,21 @@ test('bearing has no slip at either race', () => {
     rimSpeed = (spin + orbit) * radius
   assert.ok(Math.abs(centreSpeed + rimSpeed) < 1e-8)
   assert.ok(Math.abs(centreSpeed - rimSpeed - inner) < 1e-8)
+})
+
+test('resistance and tick pitch rise smoothly across zero in both directions', () => {
+  for (const level of levels) {
+    const { range } = level
+    assert.equal(resistedTurn(20, 2, 0, range), 22)
+    for (const sign of [1, -1]) {
+      const start = 100 - sign
+      const end = resistedTurn(start, sign, 0, range)
+      assert.ok(Math.abs(end - start) > 0.6 && Math.abs(end - start) < 0.8)
+      assert.ok(Math.abs(diff(end)) < level.tolerance)
+      const flick = resistedTurn(0, sign * 20, 0, range)
+      assert.ok(Math.abs(flick) > range)
+    }
+    assert.equal(tickPitch(range + 1, range), 1)
+    assert.ok(tickPitch(0, range) > tickPitch(2, range))
+  }
 })

@@ -2,8 +2,12 @@
 
 Run `npm ci` and `npm run dev` with Node 22.12 or newer. The game needs a WebGL 2 browser. Use `npm run build` to produce the static site in `dist/` and `npm run preview` to serve the build locally. The build uses relative asset paths so it can run in a subdirectory.
 
-Scroll, swipe vertically, drag or use the arrow keys. Watch the orange pointer brighten, then pause on the strongest glow to capture a number. Easy accepts three numbers from either direction. Medium requires four alternating approaches. Expert requires five with a tighter capture window. Follow the turn cues. After overshooting, reverse past the number and approach again. Replay generates a fresh combination. If the browser blocks audio on scroll, click or tap the game to enable sound.
+Scroll, swipe vertically, drag or use the arrow keys. Listen for the ticks to rise in pitch and feel the dial resist as you approach a number. Pause on the strongest glow to capture it with a double click. Easy accepts three numbers from either direction. Medium requires four alternating approaches. Expert requires five with a tighter capture window. Follow the turn cues. After overshooting, reverse past the number and approach again. Replay generates a fresh combination. If the browser blocks audio on scroll, click or tap the game to enable sound.
 
+Use the palette button to choose Victorian, Blueprint, X-ray or Modern. Switching themes keeps the combination, difficulty and progress. The selection is saved in local storage when available.
+
+- `themes.js` manages the theme picker, blueprint markings and modern door.
+- `ticks.js` generates the dial sound and limits rapid repeats.
 - `main.js` handles input, Web Audio and rendering.
 - `combination.js` defines the levels, capture windows and direction rules.
 - `train.js` calculates tooth profiles, placements, rotation ratios and phases for both gear trains. Run `npm test` to check the gear geometry and game rules.
