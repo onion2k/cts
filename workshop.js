@@ -347,6 +347,20 @@ export function workshop(scene, low) {
       brass,
     )
     gallery(front, sign, low)
+    // Inner vents keep the steam within the frame on portrait screens.
+    pipe(
+      front,
+      flip([
+        [208, 371],
+        [208, 274],
+        [173, 274],
+        [173, 305],
+      ]),
+      6,
+      24,
+      copper,
+      flip([[173, 296]]),
+    )
     pipe(
       front,
       flip([
@@ -412,7 +426,6 @@ function vapour(scene) {
   for (const [x, y, z, w, h, amount] of [
     [-335, 72, 60, 366, 653, 0.46],
     [348, -106, 56, 358, 621, 0.32],
-    [-425, 265, 161, 108, 204, 0.5],
     [205, 332, 76, 330, 410, 0.24],
     [-142, -336, 83, 342, 428, 0.21],
   ]) {

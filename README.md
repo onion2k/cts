@@ -14,4 +14,4 @@ Scroll, swipe vertically, drag or use the arrow keys. Watch the orange pointer b
 - `metal.js` contains the custom GLSL shader, geometry batching and texture helpers.
 - `style.css` handles the overlay, responsive layout and door transition.
 
-The app starts at reduced detail on devices reporting four or fewer logical cores or at most 2 GB of memory. Sustained slow frames reduce the pixel budget and hide secondary gears and disable the shadow pass. Rendering stops while the mechanism and light are idle.
+The app starts at reduced detail on devices reporting four or fewer logical cores or at most 2 GB of memory. Sustained slow frames reduce the pixel budget and hide secondary gears and disable the shadow pass. The main WebGL scene stops rendering while idle. Two small vent canvases keep the steam moving at up to 30 FPS independently of scene quality. They pause when the tab is hidden or the safe opens and stay still with reduced motion enabled.

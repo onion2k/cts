@@ -17,6 +17,7 @@ import './style.css'
 import * as T from 'three'
 import { skylight, depthPass } from './lighting.js'
 import { light } from './metal.js'
+import { steam } from './steam.js'
 import { mechanism } from './safe.js'
 
 const $ = (s) => document.querySelector(s)
@@ -50,6 +51,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 document.fonts.load('600 26px "Barlow Condensed"').then(start, start)
 function start() {
   const safe = mechanism(scene, low)
+  const positionSteam = steam($('#door'), reduced)
   const contacts = depthPass(renderer, scene, camera)
   const castShadows = skylight(renderer, scene)
   let quality = low ? 0 : 2,
@@ -208,7 +210,9 @@ function start() {
     gaze = new T.Vector2()
   function wake() {
     if (!frame) {
-      lastTime = performance.now()
+      const now = performance.now()
+      if (now - lastTime > 500) slow = 0
+      lastTime = now
       frame = requestAnimationFrame(draw)
     }
   }
@@ -217,9 +221,9 @@ function start() {
     const dt = Math.max(0, time - lastTime)
     lastTime = time
     // Count sustained slow frames, ignoring long gaps after the tab sleeps.
-    if (dt > 27 && dt < 200) slow++
-    else slow = Math.max(0, slow - 0.35)
-    if (slow >= 14 && quality > 0) {
+    if (dt > 35 && dt < 200) slow += dt
+    else slow = Math.max(0, slow - 2 * dt)
+    if (slow >= 1500 && quality > 0) {
       quality--
       slow = 0
       resize()
@@ -276,6 +280,7 @@ function start() {
     castShadows(value, quality)
     contacts(quality)
     renderer.render(scene, camera)
+    positionSteam(camera)
     if (value !== goal || !gaze.equals(pointer) || hold || time < freeze)
       frame = requestAnimationFrame(draw)
   }
@@ -335,6 +340,7 @@ function start() {
   }
   document.documentElement.addEventListener('pointerleave', recenter)
   addEventListener('blur', recenter)
+  document.addEventListener('visibilitychange', wake)
   reduced.addEventListener('change', wake)
   addEventListener('pointerup', (e) => {
     if (e.pointerType === 'touch') recenter()
