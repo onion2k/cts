@@ -1,3 +1,4 @@
+import { layout, toothProfile } from './train.js'
 import * as T from 'three'
 import { assembly, group, decal } from './metal.js'
 
@@ -13,22 +14,26 @@ function screw(a, x, y, z, r, angle) {
   a.ring(0, r, z + 2, steel, 1.2, 0.4, x, y)
   a.box(r * 1.55, r * 0.28, z + 2.1, black, x, y, angle)
 }
-function gear(parent, x, y, z, r, color, n, spokes) {
-  const a = assembly(parent, x, y, z, 80)
+function jewel(a, x, y, z, r, color) {
+  a.ring(0, r * 1.38, z, black, 1, 0.4, x, y)
+  a.ring(0, r * 1.25, z + 2, gold, 1.8, 0.6, x, y)
+  const gem = new T.IcosahedronGeometry(r, 1)
+  gem.scale(1, 1, 0.65)
+  a.add(gem, color, -1, x, y, z + 2)
+}
+function gear(parent, { x, y, r, n }, z, color, front) {
+  const spokes = n > 40 ? 8 : 6
+  const a = assembly(parent, x, y, z, front ? 72 : 44)
   const s = new T.Shape()
+  const profile = toothProfile(n)
+  s.moveTo(
+    profile[0][0] * Math.cos(profile[0][1]),
+    profile[0][0] * Math.sin(profile[0][1]),
+  )
   for (let i = 0; i < n; i++) {
-    for (const [t, offset] of [
-      [0, 0],
-      [0.15, 0],
-      [0.26, 10],
-      [0.6, 10],
-      [0.71, 0],
-    ]) {
-      const p = (tau * (i + t)) / n
-      s[i + t ? 'lineTo' : 'moveTo'](
-        (r + offset) * Math.cos(p),
-        (r + offset) * Math.sin(p),
-      )
+    for (const [d, offset] of profile) {
+      const t = (tau * i) / n + offset
+      s.lineTo(d * Math.cos(t), d * Math.sin(t))
     }
   }
   s.closePath()
@@ -36,19 +41,33 @@ function gear(parent, x, y, z, r, color, n, spokes) {
     const p = new T.Path()
     const t = (tau * i) / spokes
     if (r > 86) {
-      p.absarc(0, 0, r * 0.8, t + 0.066, t + tau / spokes - 0.066, false)
+      p.absarc(0, 0, r * 0.76, t + 0.066, t + tau / spokes - 0.066, false)
       p.absarc(0, 0, r * 0.33, t + tau / spokes - 0.18, t + 0.18, true)
     } else
-      p.absarc(Math.cos(t) * r * 0.57, Math.sin(t) * r * 0.57, r * 0.17, 0, tau)
+      p.absarc(Math.cos(t) * r * 0.54, Math.sin(t) * r * 0.54, r * 0.15, 0, tau)
     p.closePath()
     s.holes.push(p)
   }
-  a.shape(s, 0, color, 1.5, 0.75)
-  a.ring(r * 0.88, r * 0.92, 1, color, 1)
+  a.shape(s, 0, color, 1.4, 0.75, 0.4)
+  if (!front) {
+    a.ring(0, r * 0.25, 4, brass, 2)
+    return a.finish()
+  }
+  a.ring(r * 0.788, r * 0.824, 1, color, 1)
+  a.ring(r * 0.84, r * 0.851, 1, black, 0.25)
+  for (let j = 0; j < spokes; j++) {
+    const t = (tau * j) / spokes
+    const u = Math.cos(t),
+      v = Math.sin(t)
+    if (r > 86) a.box(r * 0.44, 3, 0, dark, r * 0.535 * u, r * 0.535 * v, t)
+    a.ring(0, 3, 1.5, gold, 1, 0.5, r * 0.805 * u, r * 0.805 * v)
+  }
   a.ring(0, r * 0.3, 3, dark, 2)
   a.ring(0, r * 0.27, 6, color, 2)
   a.ring(0, r * 0.19, 8, iron, 1)
-  screw(a, 0, 0, 10, r * 0.123, 0.7)
+  if (n % 3 === 0 || n === 34)
+    jewel(a, 0, 0, 10, r * 0.135, n % 2 ? 0x087565 : 0x9c0a23)
+  else screw(a, 0, 0, 10, r * 0.123, 0.7)
   return a.finish()
 }
 function arm(parent, x, y, z, length, angle) {
@@ -62,10 +81,10 @@ function arm(parent, x, y, z, length, angle) {
   hole.absarc(length - 40, 0, 7, -Math.PI / 2, Math.PI / 2)
   hole.closePath()
   s.holes.push(hole)
-  a.shape(s, 0, 0x777d84, 2.5)
+  a.shape(s, 0, 0x996036, 2.5)
   a.ring(0, 28, 3, dark, 2)
   a.ring(0, 24, 6, brass, 2)
-  screw(a, 0, 0, 8, 15, 0.5)
+  jewel(a, 0, 0, 8, 15, 0x991329)
   screw(a, length, 0, 3, 12, 2)
   const g = a.finish()
   g.rotation.z = angle
@@ -89,96 +108,81 @@ export function mechanism(scene, low) {
     }
   }
   backing.finish()
-  function wheel(parent, x, y, z, r, c, n, spokes, sign) {
-    const g = gear(parent, x, y, z, r, c, n, spokes)
-    wheels.push([g, (sign * 42) / n])
+
+  const { front, back } = layout()
+  // Repeated gears share vertex buffers even though each shaft turns independently.
+  const templates = new Map()
+  function instance(g, z, color, detailed) {
+    const parent = detailed ? scene : extra
+    const key = [g.n, color, detailed].join('/')
+    if (!templates.has(key)) {
+      const part = gear(parent, g, z, color, detailed)
+      templates.set(key, part)
+      return part
+    }
+    const part = templates.get(key).clone()
+    parent.add(part)
+    part.position.set(g.x, g.y, z)
+    return part
   }
-  for (let side of [-1, 1]) {
-    const right = side === 1
-    wheel(scene, side * 32, side * 348, -50, 157, 0x484b50, 49, 8, -side)
-    wheel(scene, -side * 105, side * 568, -46, 126, 0x595854, 38, 7, side)
-    wheel(scene, side * 210, side * 552, -30, 132, iron, 41, 7, -side)
-    wheel(scene, side * 798, side * 89, 5, 152, 0x56575a, 47, 8, side)
-    wheel(
-      scene,
-      side * 375,
-      right ? 157 : 96,
+  for (const [index, g] of front.entries()) {
+    const wheel = instance(
+      g,
       36,
-      141,
-      right ? iron : 0x806342,
-      44,
-      8,
-      side,
+      [0xb27842, 0xc9934e, 0x777377, 0xb37140, 0x817765][index % 5],
+      true,
     )
-    wheel(
-      scene,
-      side * 332,
-      right ? -117 : -174,
-      37,
-      111,
-      right ? 0x987246 : 0x626971,
-      35,
-      7,
-      -side,
-    )
-    wheel(scene, side * 188, right ? 310 : -351, 18, 94, 0x646970, 30, 6, side)
-    wheel(scene, side * 174, right ? -309 : 297, 14, 87, 0x977047, 27, 6, -side)
-    wheel(scene, side * 545, right ? -288 : 306, 22, 145, 0x656a70, 45, 8, side)
-    wheel(scene, side * 614, right ? 40 : -23, 16, 103, 0x84653e, 32, 6, -side)
-    wheel(scene, side * 59, right ? 383 : -405, 11, 71, iron, 22, 6, side)
-    if (!low)
-      for (let i = 0; i < 5; i++) {
-        wheel(
-          extra,
-          side * (270 + i * 115),
-          i % 2 ? 34 : -96,
-          0,
-          80 + i * 5,
-          iron,
-          28,
-          7,
-          side,
-        )
-        wheel(
-          extra,
-          side * (310 + i * 121),
-          side * (340 - i * 12),
-          -24,
-          108,
-          0x454951,
-          34,
-          6,
-          -side,
-        )
-        wheel(
-          extra,
-          side * (303 + i * 130),
-          -side * (320 - i * 14),
-          -25,
-          94,
-          0x544935,
-          29,
-          6,
-          side,
-        )
-      }
-    arms.push(
-      arm(scene, side * 375, right ? 157 : 96, 68, 259, right ? -0.62 : 2.46),
-    )
-    arms.push(
-      arm(
-        scene,
-        side * 332,
-        right ? -117 : -174,
-        69,
-        246,
-        right ? -0.99 : 3.61,
-      ),
-    )
-    arms.push(
-      arm(scene, side * 185, right ? 307 : -349, 63, 218, right ? 2.81 : -0.26),
-    )
+    wheels.push([wheel, g])
+    if (g.n === 48 || g.n === 32)
+      arms.push(
+        arm(
+          scene,
+          g.x,
+          g.y,
+          78,
+          g.n === 48 ? 258 : 198,
+          Math.atan2(g.y, g.x) - (g.n === 48 ? 0.96 : 1.54),
+        ),
+      )
   }
+  if (!low)
+    for (const [i, g] of back.entries()) {
+      wheels.push([instance(g, -26, i % 2 ? 0x866239 : 0x535664, false), g])
+    }
+  // Bent copper steam lines, brass ferrules and engraved arch supports.
+  const frame = assembly(scene, 0, 0, 87, 120)
+  for (const sign of [-1, 1]) {
+    for (const offset of [0, 25]) {
+      const path = new T.CatmullRomCurve3(
+        [
+          [-970, 190],
+          [-525, 190],
+          [-412, 249],
+          [-334, 327],
+          [-320, 660],
+        ].map(
+          ([x, y]) =>
+            new T.Vector3(sign * (x - offset), sign * (y + offset), 0),
+        ),
+      )
+      frame.add(
+        new T.TubeGeometry(path, 54, offset ? 6 : 9, 14, false),
+        0xb46839,
+      )
+      for (const t of [0.27, 0.295, 0.45, 0.68, 0.71, 0.89]) {
+        const p = path.getPoint(t),
+          d = path.getTangent(t)
+        const collar = new T.CylinderGeometry(
+          offset ? 9 : 13,
+          offset ? 9 : 13,
+          11,
+          20,
+        )
+        frame.add(collar, brass, 0, p.x, p.y, 0, Math.atan2(-d.x, d.y))
+      }
+    }
+  }
+  frame.finish()
   const shadowMaterial = new T.MeshBasicMaterial({ color: 0x030406 })
   const shadowCasters = low
     ? []
@@ -191,15 +195,32 @@ export function mechanism(scene, low) {
   }
   const base = assembly(scene, 0, 0, 125, 240)
   base.ring(0, 254, 0, black, 5)
-  base.ring(0, 249, 6, 0x565960, 4)
-  base.ring(0, 242, 8, 0x26292d, 3)
+  base.ring(0, 249, 6, brass, 4)
+  base.ring(0, 242, 8, 0x30251e, 3)
   base.ring(210, 218, 11, brass, 2)
   base.ring(0, 211, 12, black, 3)
   for (let i = 0; i < 8; i++) {
     const t = ((i + 0.5) * tau) / 8
     screw(base, 230 * Math.cos(t), 230 * Math.sin(t), 10, 7.4, t + 0.8)
   }
+  for (let i = 0; i < 4; i++) {
+    const t = (tau * (i + 0.5)) / 4
+    jewel(base, 230 * Math.cos(t), 230 * Math.sin(t), 10, 9, 0x087360)
+  }
   base.finish()
+  decal(base.root, 500, 10, (c) => {
+    c.strokeStyle = '#d9a45c'
+    c.lineWidth = 1
+    for (let i = 0; i < 16; i++) {
+      c.beginPath()
+      c.moveTo(225, -31)
+      c.bezierCurveTo(249, 11, 212, 24, 226, 0)
+      c.bezierCurveTo(242, -24, 205, -11, 225, 31)
+      c.stroke()
+      c.rotate(tau / 16)
+    }
+  })
+
   const knob = assembly(scene, 0, 0, 145, 240)
   knob.ring(0, 206, 2, 0x977249, 3)
   for (let i = 0; i < 200; i++) {
@@ -252,6 +273,28 @@ export function mechanism(scene, low) {
   lock.closePath()
   cap.shape(lock, 0, black, 2)
   cap.finish()
+  decal(
+    cap.root,
+    164,
+    1,
+    (c) => {
+      c.strokeStyle = '#ecc27e'
+      c.lineWidth = 0.8
+      for (let i = 0; i < 48; i++) {
+        c.beginPath()
+        c.ellipse(51, 0, 16, 6, 0.52, 0, tau)
+        c.stroke()
+        c.rotate(tau / 48)
+      }
+      c.lineWidth = 1.4
+      for (const r of [32, 68, 74]) {
+        c.beginPath()
+        c.arc(0, 0, r, 0, tau)
+        c.stroke()
+      }
+    },
+    512,
+  )
   const pointer = group(scene, 0, 226, 184)
   const glow = decal(
     pointer,
@@ -288,7 +331,9 @@ export function mechanism(scene, low) {
     update(value, heat) {
       const angle = (value * tau) / 100
       dial.rotation.z = angle
-      wheels.forEach(([g, k]) => (g.rotation.z = k * angle))
+      wheels.forEach(
+        ([g, gear]) => (g.rotation.z = gear.phase + gear.speed * angle),
+      )
       arms.forEach(
         (g, i) => (g.rotation.z = g.userData.rest + 0.16 * Math.sin(angle + i)),
       )

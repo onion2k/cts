@@ -1,3 +1,13 @@
+import '@fontsource/caveat/latin-600.css'
+import '@fontsource/rye/latin-400.css'
+import {
+  levels,
+  wrap,
+  diff,
+  direction,
+  aligned,
+  combination,
+} from './combination.js'
 import '@fontsource/barlow-condensed/latin-800-italic.css'
 import '@fontsource/barlow-condensed/latin-600.css'
 import '@fontsource/barlow/latin-400.css'
@@ -9,8 +19,12 @@ import { light } from './metal.js'
 import { mechanism } from './safe.js'
 
 const $ = (s) => document.querySelector(s)
-const slots = [...document.querySelectorAll('#code span')]
-const dialog = $('dialog')
+let slots = [],
+  level = levels[0],
+  last = 0,
+  winTimer
+const dialog = $('#rules'),
+  difficulty = $('#difficulty')
 const touch = matchMedia('(pointer:coarse)').matches
 const low =
   (navigator.hardwareConcurrency || 8) <= 4 ||
@@ -28,8 +42,10 @@ const renderer = new T.WebGLRenderer({ canvas, context })
 renderer.setClearColor(0x090b0e)
 $('#door').append(renderer.domElement)
 const scene = new T.Scene(),
-  camera = new T.OrthographicCamera(-1, 1, 1, -1, 1, 1300)
-camera.position.z = 800
+  camera = new T.PerspectiveCamera(40, 1, 100, 3200)
+const depth = 1800
+camera.position.z = depth + 150
+const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 document.fonts.load('600 26px "Barlow Condensed"').then(start, start)
 function start() {
   const safe = mechanism(scene, low)
@@ -41,11 +57,8 @@ function start() {
       h = innerHeight
     scale = Math.min(h * (h < 550 ? 0.00129 : 0.00122), w * 0.0018)
     center = h * 0.446
-    camera.left = -w / (2 * scale)
-    camera.right = -camera.left
-    camera.top = center / scale
-    camera.bottom = (center - h) / scale
-    camera.updateProjectionMatrix()
+    camera.aspect = w / h
+    camera.fov = (2 * Math.atan(h / (2 * scale * depth)) * 180) / Math.PI
     safe.extra.visible = quality > 0
     renderer.setPixelRatio(
       Math.min(
@@ -123,9 +136,6 @@ function start() {
     found = 0,
     hold = 0,
     freeze = 0
-  const wrap = (x) => ((x % 100) + 100) % 100
-  // Shortest distance across the 99 → 0 boundary.
-  const diff = (x) => wrap(x + 50) - 50
   const hint = $('#hint b')
   const instruction = touch
     ? 'Swipe up or down to turn the dial'
@@ -133,21 +143,27 @@ function start() {
   if (touch)
     $('#hint svg').innerHTML = '<path d="M10 2v24M4 8l6-6 6 6M4 20l6 6 6-6"/>'
   function reset() {
-    value = goal = found = hold = freeze = 0
-    targets = []
-
-    for (const direction of [1, -1, 1]) {
-      const previous = targets[targets.length - 1] ?? 0
-      const choices = Array.from({ length: 28 }, (_, i) =>
-        wrap(previous + direction * (12 + i)),
-      ).filter((n) => !targets.includes(n))
-      targets.push(choices[Math.floor(Math.random() * choices.length)])
-    }
-    slots.forEach((s, i) => {
-      s.textContent = '–'
-      s.className = i ? '' : 'active'
-    })
+    clearTimeout(winTimer)
+    value = goal = found = hold = freeze = last = 0
+    targets = combination(level)
+    $('#level').textContent = level.name
+    slots = targets.map(() => document.createElement('span'))
+    $('#code').replaceChildren(...slots)
+    slots[0].className = 'active'
     hint.textContent = instruction
+  }
+  $('#level').onclick = () => {
+    for (const btn of difficulty.querySelectorAll('[data-level]'))
+      btn.setAttribute('aria-pressed', levels[btn.dataset.level] === level)
+    difficulty.showModal()
+  }
+  difficulty.onclick = (e) => {
+    const choice = e.target.closest('[data-level]')
+    if (!choice) return
+    difficulty.close()
+    if (level === levels[choice.dataset.level]) return
+    level = levels[choice.dataset.level]
+    replay()
   }
   reset()
   function capture(time) {
@@ -155,16 +171,17 @@ function start() {
     const slot = slots[found++]
     slot.textContent = String(wrap(value)).padStart(2, '0')
     slot.className = 'found'
+    last = 0
     hold = 0
     freeze = time + 600
-    click(found === 3)
-    if (found < 3) {
+    click(found === level.count)
+    if (found < level.count) {
       slots[found].className = 'active'
       hint.textContent = 'Keep turning to find the next number'
     } else {
       document.body.classList.add('won')
       $('#result').textContent = slots.map((s) => s.textContent).join('  ·  ')
-      setTimeout(
+      winTimer = setTimeout(
         () => {
           $('section').hidden = false
           $('#again').focus()
@@ -173,7 +190,8 @@ function start() {
       )
     }
   }
-  $('#again').onclick = () => {
+  $('#again').onclick = replay
+  function replay() {
     $('section').hidden = true
     reset()
     document.body.classList.remove('won')
@@ -202,26 +220,55 @@ function start() {
       resize()
     }
     light.lerp(targetLight, 1 - Math.exp(-dt / 75))
+    // Offset the lens to keep the dial plane still as the deeper gears shift.
+    const x = reduced.matches ? 0 : Math.tanh(light.x / 460) * 155
+    const y = reduced.matches ? 0 : Math.tanh(light.y / 380) * 120
+    camera.position.set(x, y, depth + 150)
+    camera.setViewOffset(
+      innerWidth,
+      innerHeight,
+      -x * scale,
+      innerHeight / 2 - center + y * scale,
+      innerWidth,
+      innerHeight,
+    )
     value += (goal - value) * (1 - Math.exp(-dt / 58))
     if (Math.abs(goal - value) < 0.005) value = goal
-    const distance = found === 3 ? 0 : Math.abs(diff(targets[found] - value))
-    if (found < 3) {
-      const tip =
-        distance <= 1.65
-          ? 'Pause to lock it in'
-          : distance < 7
-            ? 'Getting close — turn slowly'
-            : found
-              ? 'Keep turning to find the next number'
-              : instruction
+    const remaining = found === level.count ? 0 : diff(targets[found] - value)
+    const distance = Math.abs(remaining)
+    const ready = aligned(level, found, last, distance)
+    if (found < level.count) {
+      const positive = direction(found) > 0
+      const cue = touch
+        ? positive
+          ? 'Swipe up'
+          : 'Swipe down'
+        : positive
+          ? 'Scroll down'
+          : 'Scroll up'
+      const arrow = positive ? '↶' : '↷'
+      let tip = found ? 'Keep turning to find the next number' : instruction
+      if (level !== levels[0])
+        tip = arrow + '  ' + cue + (distance < level.range ? ' slowly' : '')
+      else if (distance < 7) tip = 'Getting close — turn slowly'
+      if (
+        level !== levels[0] &&
+        distance < level.range &&
+        remaining * direction(found) < 0
+      )
+        tip = 'Back up, then ' + cue.toLowerCase()
+      if (ready) tip = 'Pause to lock it in'
       if (hint.textContent !== tip) hint.textContent = tip
     }
-    const near = distance <= 1.65 && Math.abs(goal - value) < 0.25
-    if (near && found < 3 && !dialog.open) {
+    const near = ready && Math.abs(goal - value) < 0.15
+    if (near && found < level.count && !dialog.open && !difficulty.open) {
       if (!hold) hold = time
       if (time - hold >= 215) capture(time)
     } else hold = 0
-    safe.update(value, time < freeze ? 1 : Math.max(0, 1 - distance / 12) ** 2)
+    safe.update(
+      value,
+      time < freeze ? 1 : Math.max(0, 1 - distance / level.range) ** 2,
+    )
     renderer.render(scene, camera)
     if (
       value !== goal ||
@@ -231,10 +278,20 @@ function start() {
     )
       frame = requestAnimationFrame(draw)
   }
-  function turn(delta) {
-    if (dialog.open || found === 3 || performance.now() < freeze) return
+  function turn(delta, continuous = false) {
+    if (
+      !delta ||
+      difficulty.open ||
+      dialog.open ||
+      found === level.count ||
+      performance.now() < freeze
+    )
+      return
     enable()
-    goal += delta
+    last = Math.sign(delta)
+    // A single wheel notch must not skip the whole capture window.
+    const limit = level.tolerance * 1.8
+    goal += continuous ? delta : last * Math.min(Math.abs(delta), limit)
     wake()
   }
   addEventListener(
@@ -266,7 +323,7 @@ function start() {
       (center - e.clientY) / scale,
     )
     if (drag != null) {
-      turn((drag - e.clientY) / 8)
+      turn((drag - e.clientY) / 8, true)
       drag = e.clientY
     }
     wake()
@@ -281,6 +338,6 @@ function start() {
     wake()
   })
   renderer.domElement.addEventListener('webglcontextrestored', wake)
-  dialog.onclose = wake
+  difficulty.onclose = dialog.onclose = wake
   wake()
 }

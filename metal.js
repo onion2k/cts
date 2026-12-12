@@ -37,15 +37,20 @@ const metal = new T.ShaderMaterial({
   float pool=1./(1.+dot(d,d)*.000006);
   float spec=pow(max(0.,dot(n,normalize(l+vec3(0,0,1)))),22.);
   float edge=1.-smoothstep(.64,1.,n.z);
-  float env=.18+.52*facing+.27*pool+.72*spec+
+  float env=.21+.52*facing+.27*pool+.72*spec+
    G.z*(.8*sheen+.29*groove)+dust*.15;
   env+=edge*(.35+1.6*pow(facing,3.)+.65*sin(8.*n.x+3.*n.y));
   float ao=smoothstep(240.,304.,length(P.xy))*0.56+.44;
   float glint=pow(abs(side),36.);
   env+=G.z*(.45*glint+.16*groove);
   vec3 color=C*env+vec3(.028*spec+.03*dust);
-  if(P.z<5.)color*=.65;
-  if(P.z<120.)color*=ao*(.42+.4*pool);
+  if(P.z<5.)color*=.72;
+  if(P.z<120.)color*=ao*(.54+.34*pool);
+  if(G.z<0.){
+   float facet=dot(n,normalize(vec3(-.45,.65,.6)));
+   float fire=pow(max(0.,dot(n,normalize(l+vec3(0,0,1)))),26.);
+   color=C*(.28+1.05*abs(facet)+.5*facing)+vec3(1.,.87,.7)*fire;
+  }
   gl_FragColor=vec4(color,1.);
  }`,
 })
@@ -112,12 +117,12 @@ export function assembly(parent, x, y, z, segments = 160) {
   function box(w, h, z, color, x = 0, y = 0, a = 0) {
     add(new T.BoxGeometry(w, h, 1), color, 0, x, y, z, a)
   }
-  function shape(path, z, color, b = 1, brush = 0.35) {
+  function shape(path, z, color, b = 1, brush = 0.35, bevelSize = b) {
     add(
       new T.ExtrudeGeometry(path, {
         depth: 3,
         bevelThickness: b,
-        bevelSize: b,
+        bevelSize,
         bevelSegments: 1,
         curveSegments: 10,
       }),
@@ -133,7 +138,7 @@ export function assembly(parent, x, y, z, segments = 160) {
     pieces.length = 0
     return root
   }
-  return { root, ring, box, shape, finish }
+  return { root, ring, box, shape, finish, add }
 }
 export function decal(parent, size, z, paint, res = 1024) {
   const canvas = document.createElement('canvas')
