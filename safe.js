@@ -189,7 +189,7 @@ export function mechanism(scene, low) {
       wheels.push([instance(g, -88, i % 2 ? 0xa87642 : 0x745239, false), g])
     }
   mounts(scene)
-  const pressure = workshop(scene, low, extra)
+  const pressure = workshop(scene, low)
   const base = assembly(scene, 0, 0, 125, 240)
   base.ring(0, 269, -30, 0x513221, 4, 0.4, 0, 0, 36)
   base.ring(255, 267, -26, brass, 2)
@@ -337,11 +337,11 @@ export function mechanism(scene, low) {
   )
   return {
     extra,
-    update(value, heat, dt) {
+    update(value, heat, dt, quality) {
       const angle = (value * tau) / 100
       dial.rotation.z = angle
       race(angle)
-      pressure(angle, heat, dt)
+      pressure(angle, heat, dt, quality)
       wheels.forEach(
         ([g, gear]) => (g.rotation.z = gear.phase + gear.speed * angle),
       )

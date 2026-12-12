@@ -242,9 +242,9 @@ function gallery(a, side, low) {
   }
 }
 
-export function workshop(scene, low, extra) {
+export function workshop(scene, low) {
   const front = assembly(scene, 0, 0, 122, 64)
-  const drift = low ? null : vapour(extra)
+  const drift = vapour(scene)
   castings(scene, low)
   const back = assembly(scene, 0, 0, -5, 48)
   for (const sign of [-1, 1]) {
@@ -387,8 +387,8 @@ export function workshop(scene, low, extra) {
     [-149, 350, 140, 53, 'PSI'],
     [163, -340, 140, 48, 'BAR'],
   ].map((args, i) => gauge(scene, ...args, i))
-  return (angle, heat, dt) => {
-    drift?.(angle, dt)
+  return (angle, heat, dt, quality) => {
+    drift(angle, dt, quality)
     gauges.forEach((move) => move(angle, heat))
   }
 }
@@ -407,6 +407,7 @@ function vapour(scene) {
   noise.wrapS = noise.wrapT = T.RepeatWrapping
   noise.needsUpdate = true
   const drift = { value: 0 }
+  const octaves = { value: 5 }
   const geometry = new T.PlaneGeometry(1, 1)
   for (const [x, y, z, w, h, amount] of [
     [-335, 72, 60, 366, 653, 0.46],
@@ -421,6 +422,7 @@ function vapour(scene) {
         uniforms: {
           noise: { value: noise },
           drift,
+          octaves,
           strength: { value: amount },
           offset: { value: x * 0.17 },
         },
@@ -433,9 +435,10 @@ function vapour(scene) {
    varying vec2 vUv;
    uniform sampler2D noise;
    uniform float drift,strength,offset;
+   uniform int octaves;
    float clouds(vec2 p){
     float sum=0.;
-    for(int i=0;i<5;i++){
+    for(int i=0;i<octaves;i++){
       sum+=(texture2D(noise,p/256.).r-.5)*exp2(-float(i)*.65);
       p=mat2(1.6,1.25,-1.25,1.6)*p;
     }
@@ -447,7 +450,7 @@ function vapour(scene) {
     float distortion=clouds(p);
     float steam=clouds(p*1.65+distortion*1.6);
     float fade=1.-smoothstep(.08,.49,length(uv));
-    float haze=clamp(.35+steam+.24*distortion,0.,1.);
+    float haze=clamp(.4+steam+.24*distortion,.09,1.);
     vec3 tone=mix(vec3(1.,.46,.12),vec3(1.,.86,.63),vUv.y);
     gl_FragColor=vec4(tone,fade*strength*haze);
    }`,
@@ -458,7 +461,9 @@ function vapour(scene) {
     scene.add(fog)
   }
   let previous = 0
-  return (angle, dt) => {
+  return (angle, dt, quality) => {
+    // Keep all plumes and their phase when detail changes. Only drop fine noise.
+    octaves.value = 3 + quality
     // Movement stirs the vapour in either direction without a permanent idle loop.
     drift.value +=
       Math.min(Math.abs(angle - previous), 0.2) * 0.22 +

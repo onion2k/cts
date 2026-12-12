@@ -271,6 +271,7 @@ function start() {
       value,
       time < freeze ? 1 : Math.max(0, 1 - distance / level.range) ** 2,
       reduced.matches ? 0 : dt,
+      quality,
     )
     castShadows(value, quality)
     contacts(quality)
