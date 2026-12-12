@@ -637,3 +637,121 @@ body[data-theme='xray'] #door:after {
 #door {
   backface-visibility: hidden;
 }
+nav button[hidden],
+#fullscreen .exit,
+#fullscreen.expanded .enter {
+  display: none;
+}
+#fullscreen.expanded .exit {
+  display: block;
+}
+#status:not(:empty) {
+  position: absolute;
+  top: 15%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #111;
+  padding: 10px;
+  border-radius: 8px;
+}
+#statistics {
+  width: min(460px, 96vw);
+  padding: clamp(14px, 4vw, 30px);
+}
+#statistics h3 {
+  font: 600 19px Barlow;
+  margin: 14px 0 6px;
+  text-align: left;
+  border-top: 1px solid #ffffff30;
+  padding-top: 10px;
+}
+#statistics p,
+#storage {
+  font-size: 15px;
+  color: #d2cabc;
+}
+#statistics form {
+  margin-top: 14px;
+}
+#statistics #total,
+#personal,
+#offline {
+  color: var(--orange);
+  font-weight: 600;
+}
+#offline:empty {
+  display: none;
+}
+#score,
+#records dl {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 0 auto;
+  max-width: 470px;
+}
+#score {
+  width: 92vw;
+  border-block: 1px solid #d5b47855;
+  padding: 12px 0;
+  margin: 16px auto 22px;
+}
+dt {
+  font: 500 clamp(12px, 3.3vw, 15px) Barlow;
+  color: #d9d1bf;
+}
+dd {
+  margin: 0;
+  font: 600 24px 'Barlow Condensed';
+}
+#score dd {
+  font: 600 clamp(24px, 7vw, 36px) Caveat;
+}
+#result {
+  margin: 6px auto;
+}
+section {
+  max-height: calc(100dvh - 92px);
+  overflow: auto;
+  touch-action: pan-y;
+  top: 53%;
+}
+@media (max-width: 540px) {
+  header {
+    justify-content: center;
+  }
+  h1 {
+    display: none;
+  }
+  nav {
+    width: 100%;
+    justify-content: space-between;
+    max-width: 400px;
+  }
+  nav button {
+    width: clamp(36px, 10vw, 42px);
+    height: clamp(36px, 10vw, 42px);
+  }
+}
+@media (max-height: 610px) {
+  .prize {
+    display: none;
+  }
+  section {
+    top: 57%;
+    max-height: calc(100dvh - 76px);
+  }
+  #score {
+    margin: 7px auto;
+    padding: 4px 0;
+  }
+  #score dd {
+    font-size: 24px;
+  }
+  #again {
+    padding: 8px 20px;
+  }
+  #result {
+    font-size: 26px;
+    margin: 0;
+  }
+}

@@ -1,3 +1,5 @@
+import { newRun } from './statistics.js'
+import { score, showRecords, setupControls } from './interface.js'
 import { themePicker } from './themes.js'
 import '@fontsource/caveat/latin-600.css'
 import '@fontsource/rye/latin-400.css'
@@ -33,7 +35,10 @@ let slots = [],
 const dialog = $('#rules'),
   difficulty = $('#difficulty'),
   themesDialog = $('#themes')
-const menuOpen = () => dialog.open || difficulty.open || themesDialog.open
+const panels = [dialog, difficulty, themesDialog, $('#statistics')]
+const menuOpen = () => panels.some((panel) => panel.open)
+setupControls()
+$('#stats').onclick = showRecords
 const touch = matchMedia('(pointer:coarse)').matches
 const low =
   (navigator.hardwareConcurrency || 8) <= 4 ||
@@ -174,7 +179,12 @@ function start() {
     for (const btn of document.querySelectorAll('nav button:not(#sound)'))
       btn.disabled = active
   }
+  let run
+  function pauseRun() {
+    run.pause(document.hidden || menuOpen(), performance.now())
+  }
   function reset() {
+    run = newRun(level)
     clearTimeout(winTimer)
     ringing = false
     unlockStart = armed = null
@@ -203,6 +213,9 @@ function start() {
   }
   reset()
   function capture(time) {
+    // Measure the intended stop, independent of the last easing frame.
+    run.move(value, goal, targets[found], found)
+    run.capture(found, targets[found], goal)
     goal = value = Math.round(value + diff(targets[found] - value))
     const slot = slots[found++]
     slot.textContent = String(wrap(value)).padStart(2, '0')
@@ -218,6 +231,7 @@ function start() {
       slots[found].className = 'active'
       hint.textContent = 'Keep turning to find the next number'
     } else {
+      score(level, run.finish(performance.now()))
       unlockStart = time
       setUnlocking(true)
       hint.textContent = 'Tumblers aligning'
@@ -252,6 +266,7 @@ function start() {
     return elapsed
   }
   function slipped(time) {
+    run.slip()
     slots[found].className = ''
     const lost = slots[--found]
     lost.className = 'active'
@@ -320,6 +335,7 @@ function start() {
     value += (goal - value) * (1 - Math.exp(-dt / (58 + 24 * dragFactor)))
     if (Math.abs(goal - value) < 0.005) value = goal
     if (found < level.count) {
+      run.move(previous, value, targets[found], found)
       armed = checkSlip(level, found, targets[found], previous, value, armed)
       if (armed === 'slip') slipped(time)
     }
@@ -428,6 +444,7 @@ function start() {
     )
       return
     enable()
+    run.start(performance.now())
     last = Math.sign(delta)
     // A single wheel notch must not skip the whole capture window.
     const limit = level.tolerance * 1.8
@@ -484,6 +501,7 @@ function start() {
   document.documentElement.addEventListener('pointerleave', recenter)
   addEventListener('blur', recenter)
   document.addEventListener('visibilitychange', () => {
+    pauseRun()
     mix()
     wake()
   })
@@ -499,8 +517,9 @@ function start() {
     wake()
   })
   renderer.domElement.addEventListener('webglcontextrestored', wake)
-  for (const panel of [themesDialog, difficulty, dialog]) {
+  for (const panel of panels) {
     new MutationObserver(() => {
+      pauseRun()
       mix()
       hold = 0
       wake()

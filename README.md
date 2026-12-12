@@ -25,3 +25,11 @@ Use the palette button to choose Victorian, Blueprint, X-ray or Modern. Switchin
 - `style.css` handles the overlay, responsive layout and door transition.
 
 The app starts at reduced detail on devices reporting four or fewer logical cores or at most 2 GB of memory. Sustained slow frames reduce the pixel budget and hide secondary gears and disable the shadow pass. The Victorian balance runs at a lower cadence while idle. Other themes stop rendering while idle. Reduced motion stops idle animation and skips the tumbler and bolt sequence. Two small vent canvases keep the steam moving at up to 30 FPS independently of scene quality. They pause when the tab is hidden or the safe opens and stay still with reduced motion enabled.
+
+## Offline play and records
+
+The production build generates a scoped service worker and precaches the HTML, game bundle, styles, fonts, manifest and icons. Serve `dist/` over HTTPS or localhost. After the first online load, open Help to check for “Ready for offline play”. Install from the browser menu where supported. New builds activate after all old game tabs close. Development mode does not register a worker.
+
+The corner icon toggles fullscreen on supported browsers. The chart icon opens records stored under `cts2.records.v1` in local storage. There is no account or server. Clearing site data removes records and offline files.
+
+The clock starts on the first dial movement and stops on the final capture. Menus and hidden tabs pause timing. Travel includes both directions and excludes automatic snapping. An overshoot means travelling through a target in a valid direction and out of the capture window. Precision is the average absolute error in marks before snapping, using the final capture of each number. Records combine themes and Stethoscope settings within each difficulty. Streaks count consecutive completed safes with no overshoots.

@@ -108,3 +108,59 @@ test('Expert allows corrections and tracks crossings across zero', () => {
   assert.equal(checkSlip(l, 2, 1, 99, 105, null), 101)
   assert.equal(checkSlip(l, 2, 1, 105, 107, 101), 'slip')
 })
+
+import { newRun, record, duration } from './statistics.js'
+test('run clock starts on the first turn and excludes paused intervals', () => {
+  const run = newRun(levels[0])
+  run.pause(false, 100)
+  run.start(2000)
+  run.start(2100)
+  run.pause(true, 2800)
+  run.pause(true, 3200)
+  run.pause(false, 7000)
+  assert.equal(run.finish(8200).ms, 2000)
+  assert.equal(duration(59999), '1:00.0')
+})
+test('score counts motion across zero and only overshoots beyond tolerance', () => {
+  const run = newRun(levels[0])
+  run.move(97, 101, 0, 0)
+  run.move(101, 103, 0, 0)
+  run.move(103, 104, 0, 0)
+  run.move(104, 100, 0, 0)
+  run.capture(0, 0, 100)
+  run.move(100, 90, 90, 1)
+  run.capture(1, 90, 90)
+  run.move(90, 106, 5, 2)
+  run.capture(2, 5, 106)
+  assert.deepEqual(run.finish(0), {
+    ms: 0,
+    rotations: 0.37,
+    overshoots: 1,
+    error: 1 / 3,
+  })
+})
+test('reverse corrections and recaptures do not add extra Expert misses', () => {
+  const run = newRun(levels[2])
+  run.move(15, 8, 10, 1)
+  run.move(8, 15, 10, 1)
+  run.move(15, 10, 10, 1)
+  run.capture(1, 10, 10.5)
+  run.slip()
+  run.capture(1, 10, 10)
+  const result = run.finish(0)
+  assert.equal(result.error, 0)
+  assert.equal(result.overshoots, 1)
+})
+test('records retain independent bests and reset clean streaks', () => {
+  const first = record(null, {
+    ms: 1200,
+    rotations: 0.8,
+    error: 0.2,
+    overshoots: 0,
+  })
+  assert.equal(first.streak, 1)
+  assert.deepEqual(
+    record(first, { ms: 1500, rotations: 0.7, error: 0.3, overshoots: 1 }),
+    { wins: 2, fastest: 1200, shortest: 0.7, precise: 0.2, streak: 0 },
+  )
+})
