@@ -8,9 +8,9 @@ import {
   wrap,
   diff,
   direction,
-  aligned,
+  gate,
+  dialStep,
   combination,
-  resistedTurn,
   checkSlip,
 } from './combination.js'
 import '@fontsource/barlow-condensed/latin-800-italic.css'
@@ -88,7 +88,7 @@ function start() {
     renderer.setSize(w, h)
   }
   resize()
-  let ringing = false,
+  let ringing = 0,
     listening = false,
     armed = null,
     noticeUntil = 0,
@@ -101,8 +101,8 @@ function start() {
   function pulse(ms) {
     if (!tactile.checked || !navigator.vibrate || document.hidden) return
     const now = performance.now()
-    if (ms < 10 && now - lastPulse < 80) return
-    lastPulse = now
+    if (typeof ms === 'number' && ms < 10 && now - lastPulse < 80) return
+    lastPulse = now + (Array.isArray(ms) ? 110 : 0)
     navigator.vibrate(ms)
   }
   let audio,
@@ -167,12 +167,19 @@ function start() {
     goal = 0,
     targets = [],
     found = 0,
-    hold = 0,
+    reverseTravel = 0,
     freeze = 0
   const hint = $('#hint b')
-  const instruction = touch
-    ? 'Swipe up or down to turn the dial'
-    : 'Scroll to turn the dial'
+  let control = touch ? 'drag' : 'wheel'
+  function cue(sign) {
+    if (control === 'vertical') return sign > 0 ? 'Press ↓' : 'Press ↑'
+    if (control === 'key') return sign > 0 ? 'Press →' : 'Press ←'
+    if (control === 'drag') {
+      const verb = touch ? 'Swipe' : 'Drag'
+      return verb + (sign > 0 ? ' up' : ' down')
+    }
+    return sign > 0 ? 'Scroll down' : 'Scroll up'
+  }
   if (touch)
     $('#hint svg').innerHTML = '<path d="M10 2v24M4 8l6-6 6 6M4 20l6 6 6-6"/>'
   function setUnlocking(active) {
@@ -183,20 +190,20 @@ function start() {
   function pauseRun() {
     run.pause(document.hidden || menuOpen(), performance.now())
   }
-  function reset() {
+  function reset(retry = false) {
     run = newRun(level)
     clearTimeout(winTimer)
-    ringing = false
+    ringing = 0
     unlockStart = armed = null
     noticeUntil = stage = 0
     setUnlocking(false)
-    value = goal = found = hold = freeze = last = 0
-    targets = combination(level)
+    value = goal = found = reverseTravel = freeze = last = 0
+    if (!retry) targets = combination(level)
     $('#level').textContent = level.name
     slots = targets.map(() => document.createElement('span'))
     $('#code').replaceChildren(...slots)
     slots[0].className = 'active'
-    hint.textContent = instruction
+    hint.textContent = cue(1) + ' to start'
   }
   $('#level').onclick = () => {
     for (const btn of difficulty.querySelectorAll('[data-level]'))
@@ -212,26 +219,27 @@ function start() {
     replay()
   }
   reset()
-  function capture(time) {
-    // Measure the intended stop, independent of the last easing frame.
-    run.move(value, goal, targets[found], found)
+  function capture(time, perfect) {
     run.capture(found, targets[found], goal)
-    goal = value = Math.round(value + diff(targets[found] - value))
+    value = goal = Math.round(goal + diff(targets[found] - goal))
     const slot = slots[found++]
     slot.textContent = String(wrap(value)).padStart(2, '0')
-    slot.className = 'found'
-    last = 0
-    hold = 0
-    freeze = time + 600
+    slot.className = perfect ? 'found perfect' : 'found'
+    ringing = 0
     armed = null
     noticeUntil = 0
     sound?.catch()
-    pulse(42)
+    if (perfect) sound?.perfect()
+    pulse(perfect ? [32, 35, 40] : 36)
+    hint.classList.remove('ready')
     if (found < level.count) {
       slots[found].className = 'active'
-      hint.textContent = 'Keep turning to find the next number'
+      hint.textContent = 'Number set'
     } else {
       score(level, run.finish(performance.now()))
+      const stars = slots.filter((slot) => slot.classList.contains('perfect')).length
+      $('#stars').textContent = '★'.repeat(stars) + '☆'.repeat(level.count - stars)
+      $('#stars').setAttribute('aria-label', stars + ' perfect turns out of ' + level.count)
       unlockStart = time
       setUnlocking(true)
       hint.textContent = 'Tumblers aligning'
@@ -268,21 +276,23 @@ function start() {
   function slipped(time) {
     run.slip()
     slots[found].className = ''
+    slots[found].textContent = ''
     const lost = slots[--found]
     lost.className = 'active'
     lost.textContent = ''
     armed = null
-    hold = last = 0
-    goal = value
-    freeze = time + 650
+    reverseTravel = last = 0
+    value = goal
+    freeze = time + 250
     noticeUntil = time + 1550
     sound?.slip()
     pulse(75)
   }
-  $('#again').onclick = replay
-  function replay() {
+  $('#again').onclick = () => replay()
+  $('#retry').onclick = () => replay(true)
+  function replay(retry = false) {
     $('section').hidden = true
-    reset()
+    reset(retry)
     document.body.classList.remove('won')
     wake()
   }
@@ -326,7 +336,6 @@ function start() {
       .setFromSphericalCoords(depth, Math.PI / 2 - pitch, yaw)
       .add(pivot)
     camera.lookAt(pivot)
-    const previous = value
     const notch = Math.round(value)
     const dragFactor =
       found === level.count
@@ -334,60 +343,44 @@ function start() {
         : Math.max(0, 1 - Math.abs(diff(targets[found] - value)) / level.range)
     value += (goal - value) * (1 - Math.exp(-dt / (58 + 24 * dragFactor)))
     if (Math.abs(goal - value) < 0.005) value = goal
-    if (found < level.count) {
-      run.move(previous, value, targets[found], found)
-      armed = checkSlip(level, found, targets[found], previous, value, armed)
-      if (armed === 'slip') slipped(time)
+    const current = gate(level, found, last, goal, targets[found])
+    const { distance, ready, perfect, turn: sign, backUp } = current
+    const signal = perfect ? 2 : ready ? 1 : 0
+    if (signal > ringing && !menuOpen()) {
+      if (audio?.state === 'running') sound.ring(perfect)
+      pulse(perfect ? 26 : 14)
     }
-    const remaining = found === level.count ? 0 : diff(targets[found] - value)
-    const distance = Math.abs(remaining)
-    const ready = found < level.count && aligned(level, found, last, distance)
-    // Slow drags can enter the capture window between two whole marks.
-    const audible =
-      listening && ready && !menuOpen() && audio?.state === 'running'
-    if (audible && !ringing) sound.ring()
-    ringing = audible
+    ringing = signal
     if (found < level.count && Math.round(value) !== notch && !menuOpen()) {
       if (audio?.state === 'running' && !muted)
         sound.turn(distance, level, listening)
-      pulse(5)
+      if (!ready) pulse(5)
     }
     if (found < level.count) {
-      const positive = direction(found) > 0
-      const cue = touch
-        ? positive
-          ? 'Swipe up'
-          : 'Swipe down'
-        : positive
-          ? 'Scroll down'
-          : 'Scroll up'
-      const arrow = positive ? '↶' : '↷'
-      let tip = found ? 'Keep turning to find the next number' : instruction
-      if (level !== levels[0])
-        tip = arrow + '  ' + cue + (distance < level.range ? ' slowly' : '')
-      else if (distance < 7) tip = 'Getting close — turn slowly'
-      if (
-        level !== levels[0] &&
-        distance < level.range &&
-        remaining * direction(found) < 0
-      )
-        tip = 'Back up, then ' + cue.toLowerCase()
-      if (ready) tip = 'Pause to lock it in'
+      const action = cue(sign)
+      let tip = action + (last || found ? '' : ' to start')
+      if (backUp) tip = action + ' to back up'
+      else if (distance < level.range) tip = action + ' slowly'
+      if (ready) {
+        tip = action + ' to lock'
+        if (perfect) tip = 'Perfect! ' + tip
+        else if (current.canImprove) tip += ' · Keep going for ★'
+      }
       if (listening) {
-        tip =
-          level === levels[0]
-            ? 'Listen for the brighter tick'
-            : arrow + '  ' + cue + ' · Listen for the tick'
+        tip = level === levels[0]
+          ? 'Reverse on the ring'
+          : cue(direction(found)) + ' · Reverse on the ring'
         if (audio?.state !== 'running') tip = 'Tap to enable sound'
       }
-      if (time < noticeUntil) tip = 'Tumbler slipped · Recover the last number'
+      if (time < noticeUntil && !ready && !backUp)
+        tip = 'Tumbler slipped · ' + cue(direction(found))
+      const mark = listening ? '' : perfect ? '★' : ready ? '↩' : ''
+      const slot = slots[found]
+      if (slot.textContent !== mark) slot.textContent = mark
+      slot.classList.toggle('perfect', !listening && perfect)
+      hint.classList.toggle('ready', ready && !listening)
       if (hint.textContent !== tip) hint.textContent = tip
     }
-    const near = ready && Math.abs(goal - value) < 0.15
-    if (near && !menuOpen()) {
-      if (!hold) hold = time
-      if (time - hold >= 215) capture(time)
-    } else hold = 0
     const elapsed = opening(time)
     const ambient =
       theme === 'victorian' &&
@@ -410,7 +403,7 @@ function start() {
       value,
       listening
         ? null
-        : time < freeze
+        : unlockStart !== null
           ? 1
           : Math.max(0, 1 - distance / level.range) ** 2,
       reduced.matches ? 0 : dt,
@@ -427,7 +420,6 @@ function start() {
     if (
       value !== goal ||
       !gaze.equals(pointer) ||
-      hold ||
       time < freeze ||
       time < noticeUntil ||
       (unlockStart !== null && !document.body.classList.contains('won'))
@@ -444,25 +436,38 @@ function start() {
     )
       return
     enable()
-    run.start(performance.now())
-    last = Math.sign(delta)
-    // A single wheel notch must not skip the whole capture window.
-    const limit = level.tolerance * 1.8
-    // Keyboard input stays exactly one number per press.
-    if (input === 'key') goal += delta
-    else
-      goal = resistedTurn(
-        goal,
-        input === 'drag' ? delta : last * Math.min(Math.abs(delta), limit),
-        targets[found],
-        level.range,
-      )
+    const now = performance.now()
+    run.start(now)
+    control = input
+    const key = input === 'vertical' || input === 'key'
+    const sign = Math.sign(delta)
+    if (last && sign !== last) {
+      // Ignore a few pixels of finger jitter or trackpad bounce.
+      reverseTravel = key ? 1 : reverseTravel + Math.abs(delta)
+      if (reverseTravel < 0.35) return
+      delta = sign * reverseTravel
+      const current = gate(level, found, last, goal, targets[found])
+      if (current.ready) {
+        capture(now, current.perfect)
+        if (found === level.count) {
+          wake()
+          return
+        }
+      }
+    }
+    reverseTravel = 0
+    last = sign
+    const before = goal
+    goal = dialStep(level, before, delta, targets[found], key ? 'key' : input)
+    run.move(before, goal, targets[found], found)
+    armed = checkSlip(level, found, targets[found], before, goal, armed)
+    if (armed === 'slip') slipped(now)
     wake()
   }
   addEventListener(
     'wheel',
     (e) => {
-      if (menuOpen() || e.ctrlKey) return
+      if (menuOpen() || e.ctrlKey || found === level.count) return
       e.preventDefault()
       turn(
         Math.sign(e.deltaY) *
@@ -475,7 +480,9 @@ function start() {
     if (menuOpen()) return
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
       e.preventDefault()
-      turn(['ArrowUp', 'ArrowLeft'].includes(e.key) ? -1 : 1, 'key')
+      const vertical = e.key === 'ArrowUp' || e.key === 'ArrowDown'
+      const delta = ['ArrowUp', 'ArrowLeft'].includes(e.key) ? -1 : 1
+      turn(delta, vertical ? 'vertical' : 'key')
     }
   })
   let drag
@@ -521,7 +528,7 @@ function start() {
     new MutationObserver(() => {
       pauseRun()
       mix()
-      hold = 0
+      reverseTravel = 0
       wake()
     }).observe(panel, { attributes: true, attributeFilter: ['open'] })
   }

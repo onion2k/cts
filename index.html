@@ -43,10 +43,12 @@
           <use href="#bar" x="42" y="19" />
         </svg>
         <h2>Safe cracked</h2>
+        <div id="stars" role="img"></div>
         <div id="result"></div>
         <div id="personal"></div>
         <dl id="score"></dl>
-        <button id="again">Play again</button>
+        <button id="retry">Retry</button>
+        <button id="again">New safe</button>
       </section>
       <div id="door"></div>
     </div>
@@ -164,8 +166,12 @@
       <h2>How to play</h2>
       <p>Scroll, swipe vertically or use the arrow keys to turn the dial.</p>
       <p>
-        Near a number, the ticks rise in pitch, the dial resists a little and
-        the pointer brightens. Pause for the double click to lock it in.
+        When the dial resists and ↩ appears, reverse to lock the number.
+        Keep going that way to find the next one.
+      </p>
+      <p>
+        For a star, ease a little further and reverse when ★ appears.
+        Go too far and you’ll need to turn back.
       </p>
       <p>
         On Medium and Expert, follow the arrow for each number. If you
@@ -177,7 +183,7 @@
       </p>
       <p>
         Choose Stethoscope under difficulty to hide visual clues. Listen for a
-        bright ringing tick and pause. Muting exits this mode.
+        ring and reverse. A higher chime marks the centre.
       </p>
       <p id="offline"></p>
       <button id="close">Got it</button>

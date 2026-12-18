@@ -69,7 +69,8 @@ export function soundscape(ctx) {
       master.gain.setTargetAtTime(muted ? 0 : 1, ctx.currentTime, 0.01)
       room.gain.setTargetAtTime(listening ? 0.12 : 1, ctx.currentTime, 0.06)
     },
-    ring() {
+    ring(perfect) {
+      if (perfect) tone(2380, 2110, 0.04, 0.19, 0.035)
       tone(1840, 1640, 0.054, 0.14)
     },
     turn(distance, level, listening) {
@@ -88,6 +89,10 @@ export function soundscape(ctx) {
         hiss(800, 0.033, 0.072, 0.024)
         lastTooth = now
       }
+    },
+    perfect() {
+      tone(1060, 1060, 0.055, 0.2, 0.07)
+      tone(1590, 1590, 0.04, 0.22, 0.13)
     },
     catch() {
       tone(1450, 464, 0.105, 0.055, 0, 'triangle')

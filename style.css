@@ -755,3 +755,21 @@ section {
     margin: 0;
   }
 }
+
+#code .active, #hint.ready, #stars, #code .perfect {
+  color: #ffd16b;
+}
+#code .active, #stars {
+  font: bold clamp(23px, 4vh, 36px) system-ui;
+}
+#code .found.perfect:before {
+  content: '★';
+  position: absolute;
+  top: -12%;
+  right: -12%;
+  font: 14px system-ui;
+  text-shadow: 0 1px 4px black;
+}
+#stars {
+  letter-spacing: 0.15em;
+}

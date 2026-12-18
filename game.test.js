@@ -164,3 +164,57 @@ test('records retain independent bests and reset clean streaks', () => {
     { wins: 2, fastest: 1200, shortest: 0.7, precise: 0.2, streak: 0 },
   )
 })
+
+import { gate, dialStep } from './combination.js'
+
+test('a gate asks for a reversal and only offers a star before the centre', () => {
+  const easy = levels[0]
+  for (const sign of [-1, 1]) {
+    const edge = gate(easy, 0, sign, 100 - sign, 0)
+    assert.equal(edge.ready, true)
+    assert.equal(edge.turn, -sign)
+    assert.equal(edge.canImprove, true)
+    assert.equal(edge.perfect, false)
+    assert.equal(gate(easy, 0, sign, 100 + sign, 0).canImprove, false)
+    assert.equal(gate(easy, 0, sign, 100 + sign * 0.5, 0).perfect, true)
+  }
+  assert.equal(gate(easy, 0, 0, 0, 0).ready, false)
+  assert.equal(gate(easy, 3, 1, 0, undefined).ready, false)
+})
+
+test('backing up after an overshoot cannot set a directional gate', () => {
+  for (const level of levels.slice(1)) {
+    const missed = gate(level, 1, -1, -3, 0)
+    assert.equal(missed.backUp, true)
+    assert.equal(missed.turn, 1)
+    const returning = gate(level, 1, 1, 0, 0)
+    assert.equal(returning.ready, false)
+    assert.equal(returning.turn, -1)
+    assert.equal(gate(level, 1, -1, 0, 0).perfect, true)
+  }
+})
+
+test('every generated spacing offers a star with discrete wheel notches', () => {
+  for (const level of levels) {
+    for (const sign of [-1, 1]) {
+      for (let gap = 12; gap <= 39; gap++) {
+        let position = -sign * gap
+        let star = false
+        for (let i = 0; i < 60 && position * sign < 2; i++) {
+          position = dialStep(level, position, sign * 3, 0, 'wheel')
+          star ||= gate(level, sign > 0 ? 0 : 1, sign, position, 0).perfect
+        }
+        assert.ok(star, level.name + ' gap ' + gap)
+        assert.ok(position * sign >= 2)
+      }
+    }
+  }
+})
+
+test('swipes feel resistance across the gate while keys move one mark', () => {
+  for (const level of levels) {
+    assert.equal(dialStep(level, 99, 1, 0, 'key'), 100)
+    assert.ok(dialStep(level, 100, 1, 0, 'drag') < 100.3)
+    assert.ok(dialStep(level, 100, 20, 0, 'drag') > 105)
+  }
+})

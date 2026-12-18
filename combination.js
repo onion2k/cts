@@ -25,12 +25,13 @@ export function aligned(level, found, last, distance) {
 }
 
 // Integrate in short steps so a single large drag feels like several small ones.
-export function resistedTurn(position, delta, target, range) {
+export function resistedTurn(position, delta, target, range, tolerance = -1) {
   const steps = Math.max(1, Math.ceil(Math.abs(delta) * 4))
   for (let i = 0; i < steps; i++) {
     const distance = Math.abs(diff(target - position))
     const proximity = Math.max(0, 1 - distance / range)
-    position += (delta / steps) * (1 - 0.34 * proximity * proximity)
+    const grip = distance <= tolerance ? 0.38 : 1
+    position += (delta / steps) * grip * (1 - 0.34 * proximity * proximity)
   }
   return position
 }
@@ -54,4 +55,34 @@ export function checkSlip(level, found, target, before, after, armed) {
   if (travel <= 0 || travel < ahead) return null
   const crossing = Math.round(before + sign * ahead)
   return (after - crossing) * sign >= grace ? 'slip' : crossing
+}
+
+// The same position drives the hint and the reversal, even between frames.
+export function gate(level, found, last, position, target) {
+  if (target == null) return { distance: Infinity, ready: false, perfect: false }
+  const remaining = diff(target - position)
+  const distance = Math.abs(remaining)
+  const ready = last !== 0 && aligned(level, found, last, distance)
+  const sign = level === levels[0]
+    ? Math.sign(remaining) || 1
+    : direction(found)
+  const backUp = !ready && sign * remaining < 0 && distance < 45
+  return {
+    distance,
+    ready,
+    perfect: ready && distance <= 0.5,
+    backUp,
+    canImprove: ready && remaining * last > 0.5,
+    turn: ready ? -last : backUp ? -sign : sign,
+  }
+}
+
+// A shallow notch slows the wheel at the gate. Continued turning can
+// still drive through it. Keep keyboard steps exactly one mark.
+export function dialStep(level, position, delta, target, input) {
+  if (input === 'key') return position + delta
+  const limit = level.tolerance * 1.8
+  if (input === 'wheel')
+    delta = Math.sign(delta) * Math.min(Math.abs(delta), limit)
+  return resistedTurn(position, delta, target, level.range, level.tolerance)
 }
